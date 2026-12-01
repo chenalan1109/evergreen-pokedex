@@ -156,3 +156,24 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
 .notice h2{font-size:.9rem;margin:0 0 6px;color:var(--ink)}
 .notice ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .notice b{color:var(--ink)}
+/* ---------- match card-demo.html exactly ---------- */
+.tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;padding:6px 6px 10px}
+.tile{padding:12px 12px 10px;margin:0;
+  box-shadow:0 -4px 0 0 var(--frame),0 4px 0 0 var(--frame),-4px 0 0 0 var(--frame),4px 0 0 0 var(--frame),0 8px 0 0 rgba(0,0,0,.15),4px 4px 0 0 rgba(0,0,0,.15)}
+@media (prefers-reduced-motion:no-preference){.tile:hover{transform:translateY(-4px)}}
+.tile .band{margin:-12px -12px 8px;padding:6px 8px;justify-content:space-between}
+.tile .gn{font-size:8px;flex:none}
+.tile .qm{font-size:10px;margin-left:auto;margin-right:6px}
+.gem{width:24px;height:24px}
+.tile .no{font-size:20px;line-height:1;margin:6px 0 10px}
+.tile .no small{font-size:10px}
+.tile .nm{font-family:"DotGothic16","Noto Sans TC",sans-serif;font-weight:400;font-size:19px;line-height:1.2}
+.tile .en{font-size:7px;letter-spacing:.5px;margin:5px 0 9px}
+.tile .foot{margin-top:0;padding-top:7px;font-family:"DotGothic16","Noto Sans TC",sans-serif}
+.tile .w{font-size:12px}
+.tile .ct{font-size:9px;padding:3px 5px}
+.tile.q{background:#fff6dc}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tile.q{background:var(--warn-soft)}}
+:root[data-theme="dark"] .tile.q{background:var(--warn-soft)}
+.tile.on{box-shadow:0 -4px 0 0 var(--accent),0 4px 0 0 var(--accent),-4px 0 0 0 var(--accent),4px 0 0 0 var(--accent),0 0 0 8px var(--accent-soft)}
+@media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
