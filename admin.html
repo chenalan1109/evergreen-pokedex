@@ -25,6 +25,19 @@
 .list{display:flex;flex-direction:column;gap:12px;padding-bottom:40px}
 .status{font-size:.78rem;font-weight:700}
 .status.accepted{color:var(--accent)}.status.rejected{color:var(--red)}
+.tag.th{color:#5a6fd6;border-color:#5a6fd6}
+.ed{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;margin:16px 0 40px}
+.ed label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:700}
+.ed input,.ed select,.ed textarea{font:inherit;font-weight:400;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.ed .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pk{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pkr{display:grid;grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line)}
+.pkr:first-child{border-top:0}
+.pkr .nm{font-weight:700;font-size:.9rem}.pkr .nm small{display:block;font-family:var(--f-num);font-weight:400;color:var(--muted);font-size:.75rem}
+.pkr input[type=text]{padding:5px 10px}
+.pkr .x{font:inherit;border:0;background:transparent;color:var(--red);cursor:pointer;font-size:.85rem}
+.addrow{display:flex;gap:8px}.addrow input{flex:1}
+@media (max-width:620px){.ed .two{grid-template-columns:1fr}.pkr{grid-template-columns:1fr auto auto}.pkr input[type=text]{grid-column:1/-1;grid-row:2}}
 </style>
 </head>
 <body>
@@ -37,6 +50,7 @@
     <nav id="tabs">
       <a href="#pending" aria-current="page">待審核</a>
       <a href="#done">已處理</a>
+      <a href="#edit">直接編輯</a>
     </nav>
   </div>
 </header>
@@ -91,10 +105,12 @@ function plan(s) {
     if (hit) items.push({ kind: "del", label: hit.dex ? `${no(hit.dex)} ${hit.name}` : hit.name, target: hit, on: true });
     else items.push({ kind: "miss", label: f ? `${no(f.dex)} ${f.name}` : n, note: "清單裡本來就沒有", on: false });
   });
+  if (s.theme && scene && s.theme !== scene.theme) items.push({ kind: "theme", label: `主題：${scene.theme} → ${s.theme}`, value: s.theme, on: true });
   return { scene, items };
 }
 
 function render() {
+  if (tab === "edit") { renderEdit(); return; }
   document.querySelectorAll("#tabs a").forEach(a => a.hash === "#" + tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const list = SUGG.filter(s => tab === "pending" ? s.status === "pending" : s.status !== "pending");
   if (!list.length) { $("#main").innerHTML = `<p class="empty">${tab === "pending" ? "目前沒有待審核的建議 🎉" : "還沒有處理過的建議"}</p>`; return; }
@@ -103,7 +119,7 @@ function render() {
     const when = new Date(s.created_at).toLocaleString("zh-TW", { hour12: false });
     const head = `<h3><a class="time" href="https://www.youtube.com/watch?v=wGbzuPMRGGU&t=${scene ? scene.sec : 0}s" target="_blank" rel="noopener">${esc(s.time || "")}</a>${esc(scene ? scene.scene : "（找不到場景）")}<span class="when">${esc(when)}</span>${s.status !== "pending" ? `<span class="status ${s.status}">${s.status === "accepted" ? "已採納" : "不採納"}</span>` : ""}</h3>`;
     const cur = scene ? `<div class="cur">目前：${scene.pokemon.map(p => esc(p.name)).join("、") || "（無）"}</div>` : "";
-    const tagTxt = { add: ["add", "新增"], addunk: ["warn", "新增？"], dup: ["", "重複"], del: ["del", "刪除"], miss: ["", "略過"] };
+    const tagTxt = { add: ["add", "新增"], addunk: ["warn", "新增？"], dup: ["", "重複"], del: ["del", "刪除"], miss: ["", "略過"], theme: ["th", "主題"] };
     const its = `<div class="items">${items.map((it, i) => `<label><input type="checkbox" data-i="${i}" ${it.on ? "checked" : ""} ${s.status !== "pending" || it.kind === "dup" || it.kind === "miss" ? "disabled" : ""}><span class="tag ${tagTxt[it.kind][0]}">${tagTxt[it.kind][1]}</span>${esc(it.label)}${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</label>`).join("")}</div>`;
     const note = s.note ? `<div class="note">補充：${esc(s.note)}</div>` : "";
     const acts = s.status === "pending" ? `<div class="row2"><label class="toggle"><input type="checkbox" class="unsure"> 新增的先標「待確認」</label><span style="flex:1"></span><button class="btn no" data-act="reject">不採納</button><button class="btn" data-act="accept">採納勾選的</button></div>`
@@ -129,7 +145,8 @@ async function decide(id, act, card) {
         if (it.kind === "addunk") list.push({ dex: null, name: it.raw, gen: null, en: "", uncertain: true, where: "" });
       });
       list.sort((a, b) => (a.dex ?? 99999) - (b.dex ?? 99999));
-      const data = { ...scene, pokemon: list };
+      const th = chosen.find(it => it.kind === "theme");
+      const data = { ...scene, pokemon: list, ...(th ? { theme: th.value } : {}) };
       const { error } = await sb.from("scenes").update({ data, updated_at: new Date().toISOString() }).eq("sec", fresh.sec);
       if (error) throw error;
     }
@@ -143,11 +160,65 @@ async function decide(id, act, card) {
   }
 }
 
+/* ---------- direct editor ---------- */
+let EDIT = null, editId = null;
+function sortedScenes() { return [...SCENES.entries()].sort((a, b) => a[0] - b[0]); }
+function renderEdit() {
+  document.querySelectorAll("#tabs a").forEach(a => a.hash === "#edit" ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const all = sortedScenes();
+  if (editId == null || !SCENES.has(editId)) editId = all[0][0];
+  if (!EDIT || EDIT._id !== editId) { EDIT = JSON.parse(JSON.stringify(SCENES.get(editId))); EDIT._id = editId; }
+  const themes = [...new Set(all.map(([, d]) => d.theme))];
+  $("#main").innerHTML = `<div class="ed">
+    <label>場景<select id="eSel">${all.map(([k, d]) => `<option value="${k}" ${k === editId ? "selected" : ""}>${esc(d.time)}　${esc(d.scene)}（${d.pokemon.filter(p => p.dex).length} 隻）</option>`).join("")}</select></label>
+    <div class="two"><label>場景名稱<input id="eScene" value="${esc(EDIT.scene)}" maxlength="40"></label>
+    <label>主題<input id="eTheme" list="eThemes" value="${esc(EDIT.theme)}" maxlength="40"></label></div>
+    <datalist id="eThemes">${themes.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+    <label>備註（用頓號分隔）<input id="eNotes" value="${esc((EDIT.notes || []).join("、"))}"></label>
+    <div><b style="font-size:.85rem">寶可夢（${EDIT.pokemon.length}）</b>
+      <div class="addrow" style="margin:6px 0"><input id="eAdd" list="eNames" placeholder="輸入名字或編號加入，可一次多隻（例如：皮卡丘、133）" autocomplete="off"><button class="btn" id="eAddBtn" type="button">加入</button></div>
+      <datalist id="eNames">${NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("")}</datalist>
+      <p class="msg" id="eAddMsg"></p>
+      <div class="pk">${EDIT.pokemon.map((p, i) => `<div class="pkr" data-i="${i}">
+        <span class="nm">${esc(p.name)}<small>${p.dex ? no(p.dex) : "未辨識"}</small></span>
+        <input type="text" class="ew" value="${esc(p.where || "")}" placeholder="位置（選填）" maxlength="40">
+        <label class="toggle"><input type="checkbox" class="eu" ${p.uncertain ? "checked" : ""}> 待確認</label>
+        <button class="x" type="button" data-del="${i}">刪除</button></div>`).join("") || '<p class="empty" style="padding:12px">（沒有寶可夢）</p>'}</div></div>
+    <div class="row2"><p class="msg" id="eMsg" style="flex:1"></p><button class="btn ghost" id="eReset" type="button">放棄修改</button><button class="btn" id="eSave" type="button">儲存</button></div>
+  </div>`;
+  const sync = () => {
+    EDIT.scene = $("#eScene").value.trim(); EDIT.theme = $("#eTheme").value.trim();
+    EDIT.notes = $("#eNotes").value.split(/[、,，]/).map(x => x.trim()).filter(Boolean);
+    document.querySelectorAll(".pkr").forEach(r => { const p = EDIT.pokemon[Number(r.dataset.i)]; p.where = r.querySelector(".ew").value.trim(); p.uncertain = r.querySelector(".eu").checked; });
+  };
+  $("#eSel").onchange = () => { editId = Number($("#eSel").value); EDIT = null; renderEdit(); };
+  $("#main").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { sync(); EDIT.pokemon.splice(Number(b.dataset.del), 1); renderEdit(); });
+  const add = () => {
+    sync(); const bad = [], dup = [];
+    splitNames($("#eAdd").value).forEach(n => { const f = lookup(n); if (!f) { bad.push(n); return; } if (EDIT.pokemon.some(p => p.dex === f.dex)) { dup.push(f.name); return; }
+      EDIT.pokemon.push({ dex: f.dex, name: f.name, gen: f.gen, en: f.en, uncertain: false, where: "" }); });
+    EDIT.pokemon.sort((a, b) => (a.dex ?? 99999) - (b.dex ?? 99999));
+    renderEdit();
+    $("#eAddMsg").textContent = [bad.length ? `找不到：${bad.join("、")}` : "", dup.length ? `已經有了：${dup.join("、")}` : ""].filter(Boolean).join("　");
+  };
+  $("#eAddBtn").onclick = add; $("#eAdd").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+  $("#eReset").onclick = () => { EDIT = null; renderEdit(); };
+  $("#eSave").onclick = async () => {
+    sync(); if (!EDIT.scene || !EDIT.theme) { $("#eMsg").textContent = "場景名稱和主題不能空白"; return; }
+    $("#eSave").disabled = true; $("#eMsg").textContent = "儲存中…";
+    const data = { ...EDIT }; delete data._id;
+    const { error } = await sb.from("scenes").update({ data, updated_at: new Date().toISOString() }).eq("sec", editId);
+    if (error) { $("#eMsg").textContent = "儲存失敗：" + error.message; $("#eSave").disabled = false; return; }
+    await loadAll(); EDIT = null; renderEdit(); $("#eMsg").textContent = "已儲存，前台重新整理就會看到。";
+  };
+}
+
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const card = b.closest(".sg"); decide(Number(card.dataset.id), b.dataset.act, card);
 });
-window.addEventListener("hashchange", () => { tab = location.hash === "#done" ? "done" : "pending"; render(); });
+const tabOf = () => ({ "#done": "done", "#edit": "edit" })[location.hash] || "pending";
+window.addEventListener("hashchange", () => { tab = tabOf(); render(); });
 
 // First run: copy data.json into the scenes table
 function showImport() {
@@ -173,7 +244,7 @@ async function boot() {
   $("#who").innerHTML = `<span>${esc(session.user.email)}</span><button class="sug" id="out" type="button">登出</button>`;
   $("#out").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
   if (!me) { $("#main").innerHTML = `<p class="empty">你已登入，但還不是管理員。請把這個帳號加進 admins 名單。<br><small>使用者 ID：${esc(session.user.id)}</small></p>`; return; }
-  tab = location.hash === "#done" ? "done" : "pending";
+  tab = tabOf();
   try {
     await loadAll();
     if (!SCENES.size) { showImport(); return; }

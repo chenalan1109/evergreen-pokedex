@@ -29,6 +29,10 @@
   <aside class="stage" id="stage">
     <div class="screen"><div id="yt"></div><button class="cover" id="cover" type="button" aria-label="播放 MV"><span class="bigplay">▶</span><span>播放 MV</span></button></div>
     <div class="nowbar"><span class="dot" id="dot"></span><span id="np">點任一場景的 ▶，從那一秒開始播</span></div>
+    <section class="tl" aria-label="場景時間軸">
+      <div class="tlhead"><b>場景時間軸</b><span class="count" id="tlcount"></span></div>
+      <ol id="tl"></ol>
+    </section>
   </aside>
   <div class="content">
   <div class="bar">
@@ -72,6 +76,9 @@
       <input id="fNot" list="dl" autocomplete="off" placeholder="例如：小火龍">
     </label>
     <div class="chk" id="cNot"></div>
+    <label>主題建議（選填）
+      <input id="fTheme" list="dlTheme" maxlength="40" autocomplete="off" placeholder="覺得這幕的主題應該是什麼？">
+    </label>
     <label>補充說明（選填）
       <textarea id="fNote" rows="2" maxlength="300" placeholder="例如：在右下角的海報上"></textarea>
     </label>
@@ -83,7 +90,7 @@
     </div>
   </form>
 </dialog>
-<datalist id="dl"></datalist>
+<datalist id="dl"></datalist><datalist id="dlTheme"></datalist>
 
 <script src="config.js"></script>
 <script src="common.js"></script>
@@ -123,6 +130,14 @@ function card(s, hit, activeName) {
     ${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
     ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}
   </article>`;
+}
+function timeline() {
+  $("#tlcount").textContent = `${DATA.length} 幕`;
+  const max = Math.max(1, ...DATA.map(s => s.pokemon.filter(p => p.dex).length));
+  $("#tl").innerHTML = DATA.map(s => { const n = s.pokemon.filter(p => p.dex).length;
+    return `<li><button type="button" class="tli${s.sec === lastLive ? " live" : ""}" data-jump="${s.id}" data-sec="${s.sec}">
+      <span class="tlt">${esc(s.time)}</span><span class="tln">${esc(s.scene)}<small>${esc(s.theme)}</small></span>
+      <span class="tlbar"><i style="width:${Math.round(n / max * 100)}%"></i></span><span class="tlc">${n}</span></button></li>`; }).join("");
 }
 function stats() {
   const all = new Set(), sure = new Set(); let n = 0;
@@ -193,6 +208,11 @@ $("#q").addEventListener("input", () => { if (route !== "time") pick = null; ren
 $("#unsure").addEventListener("change", render);
 document.addEventListener("click", e => {
   const pl = e.target.closest("[data-play]"); if (pl) { play(Number(pl.dataset.play)); return; }
+  const jp = e.target.closest("[data-jump]"); if (jp) {
+    const s = DATA.find(x => x.id === Number(jp.dataset.jump)); if (!s) return;
+    if (route !== "time" || $("#q").value) { route = "time"; pick = null; $("#q").value = ""; if (location.hash !== "#time") history.replaceState(null, "", "#time"); render(); }
+    play(s.sec); const el = document.getElementById("s" + s.id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    return; }
   const sg = e.target.closest("[data-sug]"); if (sg) { openSuggest(Number(sg.dataset.sug)); return; }
   const c = e.target.closest("[data-p]"); if (c) { go("pokemon", c.dataset.p); return; }
   const t = e.target.closest("[data-t],[data-th]"); if (t) { const k = t.dataset.t ?? t.dataset.th; if (route === "theme" && pick === k) { pick = null; render(); } else go("theme", k); }
@@ -207,13 +227,13 @@ function chipsFor(input, box) {
 }
 function showNow() {
   const s = DATA.find(x => x.id === Number($("#fTime").value));
-  $("#fNow").innerHTML = s ? `目前列了：${s.pokemon.filter(p => p.dex).map(p => esc(p.name)).join("、") || "（無）"}` : "";
+  $("#fNow").innerHTML = s ? `目前主題：${esc(s.theme)}<br>目前列了：${s.pokemon.filter(p => p.dex).map(p => esc(p.name)).join("、") || "（無）"}` : "";
 }
 function openSuggest(sec) {
   if (!HAS_DB) { alert("建議功能還沒開放，敬請期待！"); return; }
   $("#fTime").innerHTML = DATA.map(s => `<option value="${s.id}">${esc(s.time)}　${esc(s.scene)}</option>`).join("");
   if (sec != null) $("#fTime").value = sec;
-  ["#fHas", "#fNot", "#fNote", "#fHp"].forEach(id => $(id).value = "");
+  ["#fHas", "#fNot", "#fTheme", "#fNote", "#fHp"].forEach(id => $(id).value = "");
   $("#cHas").innerHTML = $("#cNot").innerHTML = ""; $("#fMsg").textContent = ""; $("#fSend").disabled = false;
   showNow(); dlg.showModal();
 }
@@ -225,7 +245,9 @@ $("#fCancel").addEventListener("click", () => dlg.close());
 $("#sform").addEventListener("submit", async e => {
   e.preventDefault();
   const has = splitNames($("#fHas").value), not = splitNames($("#fNot").value), note = $("#fNote").value.trim();
-  if (!has.length && !not.length) { $("#fMsg").textContent = "「有」或「沒有」至少填一個喔"; return; }
+  const id0 = Number($("#fTime").value), s0 = DATA.find(x => x.id === id0);
+  let theme = $("#fTheme").value.trim(); if (s0 && theme === s0.theme) theme = "";
+  if (!has.length && !not.length && !theme) { $("#fMsg").textContent = "「有」「沒有」「主題」至少填一個喔"; return; }
   if (has.length + not.length > 60) { $("#fMsg").textContent = "一次最多 60 隻，分幾次送吧"; return; }
   if ($("#fHp").value) { dlg.close(); return; }
   const last = Number(localStorage.getItem("mv_last") || 0);
@@ -233,7 +255,7 @@ $("#sform").addEventListener("submit", async e => {
   const id = Number($("#fTime").value), s = DATA.find(x => x.id === id);
   $("#fSend").disabled = true; $("#fMsg").textContent = "送出中…";
   try {
-    const r = await rest("suggestions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ sec: id, time: s.time, has, not_has: not, note: note || null }) });
+    const r = await rest("suggestions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ sec: id, time: s.time, has, not_has: not, note: note || null, ...(theme ? { theme } : {}) }) });
     if (!r.ok) throw new Error(r.status);
     try { localStorage.setItem("mv_last", Date.now()); } catch (_) {}
     $("#fMsg").textContent = "收到了，謝謝你！管理員看過之後會更新。";
@@ -293,15 +315,17 @@ function follow() {
   const key = s ? s.sec : null;
   $("#np").textContent = s ? `${fmt(t)}　正在播：${s.scene}（${s.pokemon.filter(p => p.dex).length} 隻）` : fmt(t);
   if (key === lastLive) return; lastLive = key;
-  document.querySelectorAll(".scene.live").forEach(el => el.classList.remove("live"));
-  if (s) document.querySelectorAll(`.scene[data-sec="${s.sec}"]`).forEach(el => el.classList.add("live"));
+  document.querySelectorAll(".scene.live,.tli.live").forEach(el => el.classList.remove("live"));
+  if (s) document.querySelectorAll(`.scene[data-sec="${s.sec}"],.tli[data-sec="${s.sec}"]`).forEach(el => el.classList.add("live"));
+  const li = document.querySelector(".tli.live"); if (li) li.scrollIntoView({ block: "nearest" });
 }
 $("#cover").addEventListener("click", () => play(0));
 
 Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   DATA = d.sort((a, b) => a.id - b.id);
   $("#dl").innerHTML = NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("");
-  stats(); render();
+  $("#dlTheme").innerHTML = [...new Set(DATA.map(s => s.theme))].map(t => `<option value="${esc(t)}">`).join("");
+  stats(); timeline(); render();
 }).catch(() => { $("#view").innerHTML = '<p class="empty">資料載入失敗，請重新整理頁面。</p>'; });
 </script>
 </body>

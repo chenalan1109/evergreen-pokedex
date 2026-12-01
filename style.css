@@ -177,3 +177,22 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
 :root[data-theme="dark"] .tile.q{background:var(--warn-soft)}
 .tile.on{box-shadow:0 -4px 0 0 var(--accent),0 4px 0 0 var(--accent),-4px 0 0 0 var(--accent),4px 0 0 0 var(--accent),0 0 0 8px var(--accent-soft)}
 @media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+/* ---------- scene timeline under the player (desktop fills the left column) ---------- */
+.tl{display:none}
+@media (min-width:960px){
+  .stage{display:flex;flex-direction:column;height:calc(100dvh - 148px)}
+  .screen{flex:none}
+  .tl{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .tlhead{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px;border-bottom:1px solid var(--line);font-size:.9rem}
+  #tl{list-style:none;margin:0;padding:4px;overflow-y:auto;flex:1}
+  .tli{font:inherit;width:100%;display:grid;grid-template-columns:44px 1fr 64px 24px;gap:8px;align-items:center;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+  .tli:hover{background:var(--bg)}
+  .tlt{font-family:var(--f-num);font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .tln{font-size:.85rem;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tln small{display:block;font-size:.72rem;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+  .tlbar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
+  .tlbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+  .tlc{font-family:var(--f-num);font-size:.78rem;color:var(--muted);text-align:right}
+  .tli.live{background:rgba(229,72,77,.1)}
+  .tli.live .tlt{color:#e5484d}.tli.live .tlbar i{background:#e5484d}
+}
