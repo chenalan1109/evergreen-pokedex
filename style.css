@@ -217,3 +217,7 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
   .tile .ct{font-size:7px;padding:2px 3px}
   .scene{padding:10px 10px 12px}
 }
+
+/* ---------- pixel sprites ---------- */
+.tile .spr{display:block;width:72px;height:72px;margin:-4px auto -6px;object-fit:contain;image-rendering:pixelated}
+.spr-big{width:96px;height:96px;flex:none;object-fit:contain;image-rendering:pixelated}
