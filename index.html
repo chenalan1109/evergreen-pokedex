@@ -27,7 +27,7 @@
 <main class="wrap layout">
   <aside class="stage" id="stage">
     <div class="screen"><div id="yt"></div><button class="cover" id="cover" type="button" aria-label="播放 MV"><span class="bigplay">▶</span><span>播放 MV</span></button></div>
-    <div class="nowbar"><span class="dot" id="dot"></span><span id="np">點任一場景的 ▶，從那一秒開始播</span></div>
+    <div class="nowbar"><span class="dot" id="dot"></span><span id="np">點任一場景的 ▶，影片會跳到那一秒並定格</span></div>
     <section class="tl" aria-label="場景時間軸">
       <div class="tlhead"><b>場景時間軸</b><span class="count" id="tlcount"></span></div>
       <ol id="tl"></ol>
@@ -41,7 +41,7 @@
   </div>
   <div class="legend">
     <span class="tile-mini">確定</span><span class="tile-mini q">待確認 ?</span>
-    <span>點 ▶ 會在左邊（手機在上面）的播放器從那一秒開始播；點寶可夢會列出牠出現的所有時間</span>
+    <span>點 ▶ 會讓左邊（手機在上面）的影片跳到那一秒並定格；點寶可夢會列出牠出現的所有時間</span>
   </div>
   <div id="view"><p class="empty">載入資料中…</p></div>
   </div>
@@ -144,7 +144,7 @@ function tilesOf(list, activeName) {
 function card(s, hit, activeName) {
   const list = pks(s);
   return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
-    <div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="從 ${esc(s.time)} 開始播放">▶ ${esc(s.time)}</button>
+    <div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span>
       <button class="sug" data-sug="${s.id}" type="button">提建議</button></div>
     <div><span class="theme">主題：${esc(s.theme)}</span></div>
@@ -298,15 +298,17 @@ $("#cform").addEventListener("submit", async e => {
 const r0 = location.hash.slice(1); if (["time", "pokemon"].includes(r0)) route = r0;
 if (!HAS_DB) $("#suggestTop").title = "建議功能即將開放";
 /* ---------- YouTube player (official embed) ---------- */
-let YTP = null, ytReady = false, pending = null, tick = null;
+let YTP = null, ytReady = false, pending = null, tick = null, holdAt = null;
 window.onYouTubeIframeAPIReady = () => {
   YTP = new YT.Player("yt", {
     host: "https://www.youtube-nocookie.com", videoId: "wGbzuPMRGGU",
     playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
     events: {
-      onReady: () => { ytReady = true; if (pending != null) { const t = pending; pending = null; play(t); } },
+      onReady: () => { ytReady = true; if (pending === -1) { pending = null; YTP.playVideo(); } else if (pending != null) { const t = pending; pending = null; play(t); } },
       onStateChange: ev => {
-        const on = ev.data === YT.PlayerState.PLAYING;
+        let on = ev.data === YT.PlayerState.PLAYING;
+        // Jumped from a ▶ button: freeze on that exact second
+        if (on && holdAt != null) { YTP.pauseVideo(); YTP.seekTo(holdAt, true); holdAt = null; on = false; follow(true); }
         $("#dot").classList.toggle("live", on);
         clearInterval(tick); if (on) { $("#cover").hidden = true; tick = setInterval(follow, 1000); follow(); }
       }
@@ -329,27 +331,27 @@ function play(sec) {
       if (ytReady) return;
       const box = $(".screen"), old = box.querySelector("iframe,#yt");
       const f = document.createElement("iframe");
-      f.src = `https://www.youtube-nocookie.com/embed/wGbzuPMRGGU?start=${pending ?? sec}&autoplay=1&rel=0&playsinline=1`;
+      f.src = `https://www.youtube-nocookie.com/embed/wGbzuPMRGGU?start=${pending ?? sec}&rel=0&playsinline=1`;
       f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.title = "エバーグリーン MV";
       if (old) old.replaceWith(f); else box.prepend(f);
     }, 5000);
   }
-  else { YTP.seekTo(sec, true); YTP.playVideo(); }
+  else { holdAt = sec; YTP.seekTo(sec, true); YTP.playVideo(); }
   if (matchMedia("(max-width: 959px)").matches) $("#stage").scrollIntoView({ behavior: "smooth", block: "start" });
-  const s = sceneAt(sec); if (s) $("#np").textContent = `${s.time}　${s.scene}`;
+  const s = sceneAt(sec); if (s) $("#np").textContent = `定格在 ${s.time}　${s.scene}，按影片的播放鍵繼續看`;
 }
 let lastLive = null;
-function follow() {
+function follow(paused) {
   if (!YTP || !YTP.getCurrentTime) return;
   const t = YTP.getCurrentTime(), s = sceneAt(t);
   const key = s ? s.sec : null;
-  $("#np").textContent = s ? `${fmt(t)}　正在播：${s.scene}（${s.pokemon.filter(p => p.dex).length} 隻）` : fmt(t);
+  $("#np").textContent = s ? (paused ? `定格在 ${fmt(t)}　${s.scene}（${s.pokemon.filter(p => p.dex).length} 隻），按影片的播放鍵繼續看` : `${fmt(t)}　正在播：${s.scene}（${s.pokemon.filter(p => p.dex).length} 隻）`) : fmt(t);
   if (key === lastLive) return; lastLive = key;
   document.querySelectorAll(".scene.live,.tli.live").forEach(el => el.classList.remove("live"));
   if (s) document.querySelectorAll(`.scene[data-sec="${s.sec}"],.tli[data-sec="${s.sec}"]`).forEach(el => el.classList.add("live"));
   const li = document.querySelector(".tli.live"); if (li) li.scrollIntoView({ block: "nearest" });
 }
-$("#cover").addEventListener("click", () => play(0));
+$("#cover").addEventListener("click", () => { $("#cover").hidden = true; if (ytReady) YTP.playVideo(); else { pending = -1; loadYT(); } });
 
 Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   DATA = d.sort((a, b) => a.id - b.id);
