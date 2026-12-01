@@ -8,7 +8,7 @@
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&family=DotGothic16&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <header>
@@ -60,6 +60,11 @@
   <div class="foot-row"><button class="btn" id="contactBtn" type="button">✉ 聯絡站長</button><a class="admin-link" href="admin.html">管理員後台</a></div>
 </footer>
 
+<dialog id="hv" aria-label="高清畫面">
+  <div class="hv-top"><b id="hvT"></b><span style="flex:1"></span><button class="hv-b" id="hvPlay" type="button">▶ 看影片</button><button class="hv-b" id="hvX" type="button">關閉 ✕</button></div>
+  <div class="hv-sc"><img id="hvI" alt=""></div>
+  <div class="hv-bot"><span class="hv-tip">點圖放大到那個位置，再點一次縮回</span><div id="hvL"></div></div>
+</dialog>
 <dialog id="dlg">
   <form id="sform" method="dialog">
     <h2>提修改建議</h2>
@@ -143,7 +148,7 @@ function card(s, hit, activeName) {
   if (EDITING) return editCard(s, hit);
   const list = pks(s);
   return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
-    <button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
+    <button class="thumb" data-hd="${s.id}" type="button" aria-label="看 ${esc(s.time)} 的高清畫面"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"><span class="zoom" aria-hidden="true">🔍 高清</span></button>
     <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span></div>
       <div class="trow"><span class="theme">主題：${esc(s.theme)}</span>${likeBtn(s)}${s.confirmed ? '<span class="done" title="管理員已確認這一幕的寶可夢都登錄完了">✓ 已確認</span>' : `<button class="sug" data-sug="${s.id}" type="button">提建議</button>`}</div></div>
@@ -213,7 +218,28 @@ function go(r, p) { route = r; pick = p ?? null; $("#q").value = ""; if (locatio
 window.addEventListener("hashchange", () => { const r = location.hash.slice(1); if (["time", "pokemon"].includes(r) && r !== route) { route = r; pick = null; $("#q").value = ""; render(); } });
 $("#q").addEventListener("input", () => { if (route !== "time") pick = null; render(); });
 $("#unsure").addEventListener("change", render);
+/* HD frame viewer: compare the scene's list against the picture */
+const hv = $("#hv"); let hvSec = null;
+function openHD(id) {
+  const s = DATA.find(x => x.id === id); if (!s) return;
+  hvSec = s.sec; hv.classList.remove("z");
+  $("#hvI").src = "hd/" + id + ".webp"; $("#hvI").alt = s.scene;
+  $("#hvT").textContent = `${s.time}　${s.scene}`;
+  const list = pks(s);
+  $("#hvL").innerHTML = list.map(p => `<span class="${p.uncertain ? "q" : ""}">${esc(p.name)}${p.where ? `<small>（${esc(p.where)}）</small>` : ""}</span>`).join("") || "（還沒有登錄寶可夢）";
+  hv.showModal();
+}
+$("#hvX").addEventListener("click", () => hv.close());
+$("#hvPlay").addEventListener("click", () => { hv.close(); play(hvSec); });
+hv.addEventListener("click", e => {
+  if (e.target.id === "hvI") {
+    const img = e.target, r = img.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    hv.classList.toggle("z");
+    if (hv.classList.contains("z")) { const sc = hv.querySelector(".hv-sc"); sc.scrollLeft = fx * img.offsetWidth - sc.clientWidth / 2; sc.scrollTop = fy * img.offsetHeight - sc.clientHeight / 2; }
+  } else if (e.target === hv || e.target.classList.contains("hv-sc")) hv.close();
+});
 document.addEventListener("click", e => {
+  const hd = e.target.closest("[data-hd]"); if (hd) { openHD(Number(hd.dataset.hd)); return; }
   const pl = e.target.closest("[data-play]"); if (pl) { play(Number(pl.dataset.play)); return; }
   const jp = e.target.closest("[data-jump]"); if (jp) {
     const s = DATA.find(x => x.id === Number(jp.dataset.jump)); if (!s) return;
