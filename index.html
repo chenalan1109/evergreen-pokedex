@@ -53,10 +53,10 @@
     <li><b>非官方粉絲整理</b>：本站與任天堂、The Pokémon Company、Game Freak、Creatures、Official髭男dism 及其唱片公司、MADHOUSE 都沒有任何關係。</li>
     <li><b>版權</b>：寶可夢名稱與「エバーグリーン」MV 的版權歸原權利人所有。本站不放 MV 畫面和官方圖，影片一律用 YouTube 官方嵌入播放，請到 <a href="https://www.youtube.com/watch?v=wGbzuPMRGGU" target="_blank" rel="noopener">官方頻道</a>支持。卡片圖案是本站原創設計。</li>
     <li><b>不營利</b>：本站不放廣告、不收費、不販售任何東西，純粹記錄 MV 裡出現了哪些寶可夢。</li>
-    <li><b>下架</b>：如果你是權利人，認為本站有任何內容不妥，請按任一場景的「提建議」，在補充說明裡告知，站長收到後會立即下架或修改。</li>
+    <li><b>下架</b>：如果你是權利人，認為本站有任何內容不妥，請按下面的「聯絡站長」告知，站長收到後會立即下架或修改。</li>
     <li><b>資料</b>：寶可夢名稱與編號來自公開圖鑑資料，出現時間與位置由站長和網友逐格辨識，可能有錯，歡迎按「提建議」更正。</li>
   </ul>
-  <p class="admin-link"><a href="admin.html">管理員後台</a></p>
+  <div class="foot-row"><button class="btn" id="contactBtn" type="button">✉ 聯絡站長</button><a class="admin-link" href="admin.html">管理員後台</a></div>
 </footer>
 
 <dialog id="dlg">
@@ -90,6 +90,28 @@
   </form>
 </dialog>
 <datalist id="dl"></datalist>
+<dialog id="cdlg">
+  <form id="cform" method="dialog">
+    <h2>聯絡站長</h2>
+    <p class="hint">留言只有站長看得到。想收到回覆的話，請留下聯絡方式。</p>
+    <label>類型
+      <select id="cKind">
+        <option value="general">一般意見</option>
+        <option value="bug">網站問題回報</option>
+        <option value="copyright">版權／下架通知</option>
+      </select>
+    </label>
+    <label>你的稱呼（選填）<input id="cName" maxlength="60" autocomplete="name"></label>
+    <label>聯絡方式（選填，信箱或社群帳號）<input id="cContact" maxlength="120" autocomplete="email"></label>
+    <label>內容<textarea id="cBody" rows="5" maxlength="2000" required placeholder="想說什麼都可以"></textarea></label>
+    <input type="text" id="cHp" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="msg" id="cMsg" role="status"></p>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="cCancel">取消</button>
+      <button type="submit" class="btn" id="cSend">送出</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="config.js"></script>
 <script src="common.js"></script>
@@ -247,6 +269,30 @@ $("#sform").addEventListener("submit", async e => {
   } catch (err) {
     $("#fMsg").textContent = "送出失敗，等一下再試試看"; $("#fSend").disabled = false;
   }
+});
+
+/* ---------- contact form ---------- */
+const cdlg = $("#cdlg");
+$("#contactBtn").addEventListener("click", () => {
+  if (!HAS_DB) { alert("聯絡功能還沒開放"); return; }
+  ["#cName", "#cContact", "#cBody", "#cHp"].forEach(id => $(id).value = ""); $("#cKind").value = "general";
+  $("#cMsg").textContent = ""; $("#cSend").disabled = false; cdlg.showModal();
+});
+$("#cCancel").addEventListener("click", () => cdlg.close());
+$("#cform").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = $("#cBody").value.trim();
+  if (!body) { $("#cMsg").textContent = "內容不能空白喔"; return; }
+  if ($("#cHp").value) { cdlg.close(); return; }
+  const last = Number(localStorage.getItem("mv_clast") || 0);
+  if (Date.now() - last < 30000) { $("#cMsg").textContent = "送太快了，等一下再送"; return; }
+  $("#cSend").disabled = true; $("#cMsg").textContent = "送出中…";
+  try {
+    const r = await rest("messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ kind: $("#cKind").value, name: $("#cName").value.trim() || null, contact: $("#cContact").value.trim() || null, body }) });
+    if (!r.ok) throw new Error(r.status);
+    try { localStorage.setItem("mv_clast", Date.now()); } catch (_) {}
+    $("#cMsg").textContent = "收到了，謝謝你！"; setTimeout(() => cdlg.close(), 1400);
+  } catch (err) { $("#cMsg").textContent = "送出失敗，等一下再試試看"; $("#cSend").disabled = false; }
 });
 
 const r0 = location.hash.slice(1); if (["time", "pokemon"].includes(r0)) route = r0;

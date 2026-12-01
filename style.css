@@ -198,3 +198,5 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
 }
 .theme{cursor:default}.theme:hover{border-color:var(--line);color:var(--muted)}
 .admin-link{margin:12px 0 0;text-align:right;font-size:.72rem}.admin-link a{color:var(--muted)}
+.foot-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.admin-link{margin:0;font-size:.72rem;color:var(--muted)}

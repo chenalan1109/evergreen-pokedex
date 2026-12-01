@@ -51,6 +51,7 @@
       <a href="#pending" aria-current="page">待審核</a>
       <a href="#done">已處理</a>
       <a href="#edit">直接編輯</a>
+      <a href="#msg">訊息</a>
     </nav>
   </div>
 </header>
@@ -111,6 +112,7 @@ function plan(s) {
 
 function render() {
   if (tab === "edit") { renderEdit(); return; }
+  if (tab === "msg") { renderMsg(); return; }
   document.querySelectorAll("#tabs a").forEach(a => a.hash === "#" + tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const list = SUGG.filter(s => tab === "pending" ? s.status === "pending" : s.status !== "pending");
   if (!list.length) { $("#main").innerHTML = `<p class="empty">${tab === "pending" ? "目前沒有待審核的建議 🎉" : "還沒有處理過的建議"}</p>`; return; }
@@ -159,6 +161,28 @@ async function decide(id, act, card) {
     card.querySelectorAll("button").forEach(b => b.disabled = false);
   }
 }
+
+/* ---------- contact messages ---------- */
+const KIND = { general: "一般意見", bug: "網站問題", copyright: "版權／下架" };
+async function renderMsg() {
+  document.querySelectorAll("#tabs a").forEach(a => a.hash === "#msg" ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#main").innerHTML = '<p class="empty">載入中…</p>';
+  const { data, error } = await sb.from("messages").select("*").order("created_at", { ascending: false }).limit(300);
+  if (error) { $("#main").innerHTML = `<p class="empty">讀取失敗：${esc(error.message)}<br><small>如果是第一次用，可能還沒跑 add_messages.sql</small></p>`; return; }
+  if (!data.length) { $("#main").innerHTML = '<p class="empty">還沒有人留言</p>'; return; }
+  $("#main").innerHTML = `<p class="hint" style="margin-top:16px">共 ${data.length} 則，未處理 ${data.filter(m => !m.done).length} 則。</p><div class="list">` + data.map(m => `
+    <article class="sg" data-mid="${m.id}" style="${m.done ? "opacity:.6" : ""}">
+      <h3><span class="tag ${m.kind === "copyright" ? "del" : m.kind === "bug" ? "warn" : ""}">${KIND[m.kind] || esc(m.kind)}</span>${esc(m.name || "匿名")}<span class="when">${esc(new Date(m.created_at).toLocaleString("zh-TW", { hour12: false }))}</span>${m.done ? '<span class="status accepted">已處理</span>' : ""}</h3>
+      ${m.contact ? `<div class="note">聯絡方式：${esc(m.contact)}</div>` : ""}
+      <div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.body)}</div>
+      <div class="row2"><span style="flex:1"></span><button class="btn no" data-mdel="${m.id}">刪除</button><button class="btn${m.done ? " ghost" : ""}" data-mdone="${m.id}" data-v="${m.done ? 0 : 1}">${m.done ? "改回未處理" : "標記已處理"}</button></div>
+    </article>`).join("") + "</div>";
+}
+document.addEventListener("click", async e => {
+  const d = e.target.closest("[data-mdone]"), x = e.target.closest("[data-mdel]");
+  if (d) { d.disabled = true; const { error } = await sb.from("messages").update({ done: d.dataset.v === "1" }).eq("id", Number(d.dataset.mdone)); if (error) alert("失敗：" + error.message); renderMsg(); }
+  if (x && confirm("確定刪除這則訊息？刪了就找不回來。")) { const { error } = await sb.from("messages").delete().eq("id", Number(x.dataset.mdel)); if (error) alert("失敗：" + error.message); renderMsg(); }
+});
 
 /* ---------- direct editor ---------- */
 let EDIT = null, editId = null;
@@ -217,7 +241,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const card = b.closest(".sg"); decide(Number(card.dataset.id), b.dataset.act, card);
 });
-const tabOf = () => ({ "#done": "done", "#edit": "edit" })[location.hash] || "pending";
+const tabOf = () => ({ "#done": "done", "#edit": "edit", "#msg": "msg" })[location.hash] || "pending";
 window.addEventListener("hashchange", () => { tab = tabOf(); render(); });
 
 // First run: copy data.json into the scenes table
