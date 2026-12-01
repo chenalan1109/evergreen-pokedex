@@ -8,7 +8,7 @@
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&family=DotGothic16&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header>
@@ -116,8 +116,8 @@
   </form>
 </dialog>
 
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 <script>
 let DATA = [], route = "time", pick = null;
 const showQ = () => $("#unsure").checked;
@@ -146,7 +146,7 @@ function card(s, hit, activeName) {
     <button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
     <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span></div>
-      <div class="trow"><span class="theme">主題：${esc(s.theme)}</span><button class="sug" data-sug="${s.id}" type="button">提建議</button></div></div>
+      <div class="trow"><span class="theme">主題：${esc(s.theme)}</span>${likeBtn(s)}${s.confirmed ? '<span class="done" title="管理員已確認這一幕的寶可夢都登錄完了">✓ 已確認</span>' : `<button class="sug" data-sug="${s.id}" type="button">提建議</button>`}</div></div>
     <div class="sbody">${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
     ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}</div>
   </article>`;
@@ -156,7 +156,7 @@ function timeline() {
   const max = Math.max(1, ...DATA.map(s => s.pokemon.filter(p => p.dex).length));
   $("#tl").innerHTML = DATA.map(s => { const n = s.pokemon.filter(p => p.dex).length;
     return `<li><button type="button" class="tli${s.sec === lastLive ? " live" : ""}" data-jump="${s.id}" data-sec="${s.sec}">
-      <span class="tlt">${esc(s.time)}</span><span class="tln">${esc(s.scene)}<small>${esc(s.theme)}</small></span>
+      <span class="tlt">${esc(s.time)}</span><span class="tln">${s.confirmed ? '<i class="tlok" title="已確認">✓</i>' : ""}${esc(s.scene)}<small>${esc(s.theme)}</small></span>
       <span class="tlbar"><i style="width:${Math.round(n / max * 100)}%"></i></span><span class="tlc">${n}</span></button></li>`; }).join("");
 }
 function stats() {
@@ -224,6 +224,45 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-p]"); if (c) { go("pokemon", c.dataset.p); return; }
 });
 
+/* ---------- likes: anonymous, one per browser per scene ---------- */
+let LIKES = null; // Map scene id -> count; null = likes not available (hide buttons)
+const CID = (() => { try { let c = localStorage.getItem("mv_cid"); if (!c) { c = crypto.randomUUID(); localStorage.setItem("mv_cid", c); } return c; } catch (_) { return crypto.randomUUID(); } })();
+const MINE = new Set((() => { try { return JSON.parse(localStorage.getItem("mv_likes") || "[]"); } catch (_) { return []; } })());
+const saveMine = () => { try { localStorage.setItem("mv_likes", JSON.stringify([...MINE])); } catch (_) {} };
+function likeBtn(s) {
+  if (!LIKES) return "";
+  const on = MINE.has(s.id), n = LIKES.get(s.id) || 0;
+  return `<button class="like${on ? " on" : ""}" data-like="${s.id}" type="button" aria-pressed="${on}" aria-label="${on ? "收回讚" : "按讚"}，目前 ${n} 個讚"><span class="hrt">${on ? "♥" : "♡"}</span>${n || ""}</button>`;
+}
+function paintLike(id) {
+  const s = DATA.find(x => x.id === id); if (!s) return;
+  document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.outerHTML = likeBtn(s));
+}
+async function loadLikes() {
+  if (!HAS_DB) return;
+  try {
+    const r = await rest("rpc/like_counts", { method: "POST", body: "{}" });
+    if (!r.ok) return;
+    LIKES = new Map((await r.json()).map(x => [x.sec, Number(x.n)]));
+    if (route === "time") render();
+  } catch (_) {}
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-like]"); if (!b || !LIKES) return;
+  const id = Number(b.dataset.like), on = !MINE.has(id), before = LIKES.get(id) || 0;
+  if (on) MINE.add(id); else MINE.delete(id);
+  LIKES.set(id, Math.max(0, before + (on ? 1 : -1))); saveMine(); paintLike(id);
+  try {
+    const r = await rest("rpc/set_like", { method: "POST", body: JSON.stringify({ p_sec: id, p_client: CID, p_on: on }) });
+    if (!r.ok) throw 0;
+    LIKES.set(id, Number(await r.json())); paintLike(id);
+  } catch (_) {
+    if (on) MINE.delete(id); else MINE.add(id);
+    LIKES.set(id, before); saveMine(); paintLike(id);
+    toast("按讚失敗，等一下再試", true);
+  }
+});
+
 /* ---------- on-page edit mode (admins only) ---------- */
 // Signed in on admin.html in this browser and listed as admin -> an "編輯模式" button appears.
 // In edit mode every scene card is editable in place and each change is saved to Supabase at once.
@@ -240,7 +279,8 @@ function editCard(s, hit) {
   const known = idx.filter(([p]) => p.dex), unk = idx.filter(([p]) => !p.dex);
   return `<article class="scene editing${hit ? " hit" : ""}" id="s${s.id}" data-sec="${s.sec}" data-sid="${s.id}">
     <button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
-    <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button">▶ ${esc(s.time)}</button><span class="count">${known.length} 隻</span></div>
+    <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button">▶ ${esc(s.time)}</button><span class="count">${known.length} 隻</span>
+      <label class="econf"><input type="checkbox" class="e-conf" ${s.confirmed ? "checked" : ""}> 已登錄完畢</label></div>
       <input class="einp e-scene" value="${esc(s.scene)}" maxlength="40" placeholder="場景名稱" aria-label="場景名稱">
       <input class="einp e-theme" value="${esc(s.theme)}" maxlength="40" placeholder="主題" aria-label="主題"></div>
     <div class="sbody">
@@ -287,6 +327,7 @@ document.addEventListener("change", e => {
     const v = t.value.trim(); if (!v) { toast("場景名稱和主題不能空白", true); t.value = t.matches(".e-scene") ? s.scene : s.theme; return; }
     s[t.matches(".e-scene") ? "scene" : "theme"] = v; saveScene(s); timeline();
   }
+  else if (t.matches(".e-conf")) { s.confirmed = t.checked; saveScene(s); timeline(); toast(t.checked ? "已標記為登錄完畢" : "已取消確認"); }
   else if (t.matches(".e-notes")) { s.notes = t.value.split(/[、,，]/).map(x => x.trim()).filter(Boolean); saveScene(s); }
 });
 function setEditing(on) {
@@ -299,7 +340,7 @@ function setEditing(on) {
 $("#editBtn").addEventListener("click", () => setEditing(!EDITING));
 async function initAdmin() {
   if (!HAS_DB || !Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k))) return;
-  await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; sc.integrity = "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"; sc.crossOrigin = "anonymous"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   SB = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   const { data: { session } } = await SB.auth.getSession(); if (!session) return;
   const { data: admin } = await SB.rpc("is_admin"); if (!admin) return;
@@ -318,7 +359,7 @@ function showNow() {
 }
 function openSuggest(sec) {
   if (!HAS_DB) { alert("建議功能還沒開放，敬請期待！"); return; }
-  $("#fTime").innerHTML = DATA.map(s => `<option value="${s.id}">${esc(s.time)}　${esc(s.scene)}</option>`).join("");
+  $("#fTime").innerHTML = DATA.map(s => `<option value="${s.id}">${esc(s.time)}　${esc(s.scene)}${s.confirmed ? "（已確認）" : ""}</option>`).join("");
   if (sec != null) $("#fTime").value = sec;
   ["#fHas", "#fNot", "#fTheme", "#fNote", "#fHp"].forEach(id => $(id).value = "");
   $("#cHas").innerHTML = $("#cNot").innerHTML = ""; $("#fMsg").textContent = ""; $("#fSend").disabled = false;
@@ -447,6 +488,7 @@ Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   $("#dl").innerHTML = NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("");
   stats(); timeline(); render();
   initAdmin().catch(() => {});
+  loadLikes();
 }).catch(() => { $("#view").innerHTML = '<p class="empty">資料載入失敗，請重新整理頁面。</p>'; });
 </script>
 </body>
