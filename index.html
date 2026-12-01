@@ -116,7 +116,6 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-const YT = "https://www.youtube.com/watch?v=wGbzuPMRGGU&t=";
 let DATA = [], route = "time", pick = null;
 const showQ = () => $("#unsure").checked;
 const pks = s => s.pokemon.filter(p => showQ() || !p.uncertain);
@@ -300,13 +299,13 @@ if (!HAS_DB) $("#suggestTop").title = "建議功能即將開放";
 /* ---------- YouTube player (official embed) ---------- */
 let YTP = null, ytReady = false, pending = null, tick = null, holdAt = null;
 window.onYouTubeIframeAPIReady = () => {
-  YTP = new YT.Player("yt", {
+  YTP = new window.YT.Player("yt", {
     host: "https://www.youtube-nocookie.com", videoId: "wGbzuPMRGGU",
     playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
     events: {
       onReady: () => { ytReady = true; if (pending === -1) { pending = null; YTP.playVideo(); } else if (pending != null) { const t = pending; pending = null; play(t); } },
       onStateChange: ev => {
-        let on = ev.data === YT.PlayerState.PLAYING;
+        let on = ev.data === window.YT.PlayerState.PLAYING;
         // Jumped from a ▶ button: freeze on that exact second
         if (on && holdAt != null) { YTP.pauseVideo(); YTP.seekTo(holdAt, true); holdAt = null; on = false; follow(true); }
         $("#dot").classList.toggle("live", on);
