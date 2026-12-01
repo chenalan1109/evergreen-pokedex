@@ -8,7 +8,7 @@
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&family=DotGothic16&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header>
@@ -113,8 +113,8 @@
   </form>
 </dialog>
 
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="config.js?v=4"></script>
+<script src="common.js?v=4"></script>
 <script>
 let DATA = [], route = "time", pick = null;
 const showQ = () => $("#unsure").checked;
@@ -139,13 +139,13 @@ function tilesOf(list, activeName) {
 function card(s, hit, activeName) {
   const list = pks(s);
   return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
-    <div class="shead"><button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
+    <button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
     <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span>
       <button class="sug" data-sug="${s.id}" type="button">提建議</button></div>
-    <div><span class="theme">主題：${esc(s.theme)}</span></div></div></div>
-    ${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
-    ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}
+      <div><span class="theme">主題：${esc(s.theme)}</span></div></div>
+    <div class="sbody">${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
+    ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}</div>
   </article>`;
 }
 function timeline() {
