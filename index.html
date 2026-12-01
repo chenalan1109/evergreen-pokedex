@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>エバーグリーン 寶可夢圖鑑</title>
+<meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -43,8 +44,16 @@
   </div>
 </main>
 
-<footer class="wrap">
-  <p>非官方粉絲整理，與任天堂、The Pokémon Company、Game Freak、Creatures、Official髭男dism 及其唱片公司無關。寶可夢名稱與 MV 的版權歸原權利人所有。影片請到 <a href="https://www.youtube.com/watch?v=wGbzuPMRGGU" target="_blank" rel="noopener">YouTube 官方頻道</a>觀看。</p>
+<footer class="wrap notice">
+  <h2>關於本站</h2>
+  <ul>
+    <li><b>非官方粉絲整理</b>：本站與任天堂、The Pokémon Company、Game Freak、Creatures、Official髭男dism 及其唱片公司、MADHOUSE 都沒有任何關係。</li>
+    <li><b>版權</b>：寶可夢名稱與「エバーグリーン」MV 的版權歸原權利人所有。本站不放 MV 畫面和官方圖，影片一律用 YouTube 官方嵌入播放，請到 <a href="https://www.youtube.com/watch?v=wGbzuPMRGGU" target="_blank" rel="noopener">官方頻道</a>支持。卡片圖案是本站原創設計。</li>
+    <li><b>不營利</b>：本站不放廣告、不收費、不販售任何東西，純粹記錄 MV 裡出現了哪些寶可夢。</li>
+    <li><b>下架</b>：如果你是權利人，認為本站有任何內容不妥，請透過下面的聯絡方式告知，收到後會立即下架或修改。</li>
+    <li><b>聯絡方式</b>：<a href="https://github.com/chenalan1109/evergreen-pokedex/issues/new" target="_blank" rel="noopener">在 GitHub 開一則 Issue</a>。</li>
+    <li><b>資料</b>：寶可夢名稱與編號來自公開圖鑑資料，出現時間與位置由站長和網友逐格辨識，可能有錯，歡迎按「提建議」更正。</li>
+  </ul>
 </footer>
 
 <dialog id="dlg">
@@ -90,10 +99,14 @@ function toSec(str) {
   if (/^\d+$/.test(str) && route === "time") return Number(str);
   return null;
 }
+// Original pixel "gem" badge (8x8); a=white, b=light tint, c=generation color
+const GEM_SVG = (() => { const M = ["..aaaa..", ".abbbba.", "abbbbcca", "abbbccca", "acccccca", ".acccca.", "..acca..", "...aa..."]; let r = ""; M.forEach((row, y) => [...row].forEach((v, x) => { if (v !== ".") r += `<rect class="${v}" x="${x}" y="${y}" width="1" height="1"/>`; })); return `<svg class="gem" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; })();
 function tile(p, active, count) {
   return `<button class="tile g${p.gen || 0}${p.uncertain ? " q" : ""}${active ? " on" : ""}" data-p="${esc(p.name)}" title="${esc(p.en || "")}">
-    ${count ? `<span class="ct">${count}</span>` : ""}
-    <span class="no">${no(p.dex)}</span><span class="nm">${esc(p.name)}</span>${p.where ? `<span class="w">${esc(p.where)}</span>` : ""}</button>`;
+    <span class="band"><span class="gn">GEN ${p.gen || "?"}</span>${p.uncertain ? '<span class="qm">?</span>' : ""}${GEM_SVG}</span>
+    <span class="no"><small>No.</small>${String(p.dex).padStart(4, "0")}</span>
+    <span class="nm">${esc(p.name)}</span><span class="en">${esc(p.en || "")}</span>
+    ${p.where || count ? `<span class="foot"><span class="w">${esc(p.where || "")}</span>${count ? `<span class="ct">×${count}</span>` : ""}</span>` : ""}</button>`;
 }
 function tilesOf(list, activeName) {
   const known = list.filter(p => p.dex), unk = list.filter(p => !p.dex);
