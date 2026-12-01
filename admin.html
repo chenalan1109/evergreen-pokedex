@@ -149,18 +149,36 @@ document.addEventListener("click", e => {
 });
 window.addEventListener("hashchange", () => { tab = location.hash === "#done" ? "done" : "pending"; render(); });
 
+// First run: copy data.json into the scenes table
+function showImport() {
+  $("#main").innerHTML = `<div class="login"><h2 style="margin:0">第一次使用</h2><p class="hint">資料庫裡還沒有場景資料，按下面的按鈕把目前的 data.json 匯進去。</p><button class="btn" id="imp">匯入場景資料</button><p class="msg" id="im"></p></div>`;
+  $("#imp").addEventListener("click", async () => {
+    $("#imp").disabled = true; $("#im").textContent = "匯入中…";
+    try {
+      const d = await fetch("data.json", { cache: "no-store" }).then(r => r.json());
+      const { error } = await sb.from("scenes").upsert(d.map(s => ({ sec: s.sec, data: s })));
+      if (error) throw error;
+      await loadAll(); render();
+    } catch (e) { $("#im").textContent = "匯入失敗：" + (e.message || e); $("#imp").disabled = false; }
+  });
+}
+
 async function boot() {
   if (!HAS_DB || !window.supabase) { $("#main").innerHTML = '<p class="empty">還沒設定資料庫（config.js），後台暫時不能用。</p>'; return; }
   sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   await loadNames();
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { showLogin(); return; }
-  const { data: me } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
+  const { data: me } = await sb.rpc("claim_admin");
   $("#who").innerHTML = `<span>${esc(session.user.email)}</span><button class="sug" id="out" type="button">登出</button>`;
   $("#out").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
   if (!me) { $("#main").innerHTML = `<p class="empty">你已登入，但還不是管理員。請把這個帳號加進 admins 名單。<br><small>使用者 ID：${esc(session.user.id)}</small></p>`; return; }
   tab = location.hash === "#done" ? "done" : "pending";
-  try { await loadAll(); render(); } catch (e) { $("#main").innerHTML = `<p class="empty">讀取失敗：${esc(e.message || e)}</p>`; }
+  try {
+    await loadAll();
+    if (!SCENES.size) { showImport(); return; }
+    render();
+  } catch (e) { $("#main").innerHTML = `<p class="empty">讀取失敗：${esc(e.message || e)}</p>`; }
 }
 boot();
 </script>
