@@ -256,7 +256,19 @@ const fmt = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(
 function sceneAt(t) { let cur = null; for (const s of DATA) { if (s.sec <= t + 0.5) cur = s; else break; } return cur; }
 function play(sec) {
   $("#cover").hidden = true;
-  if (!ytReady) { pending = sec; loadYT(); }
+  if (!ytReady) {
+    pending = sec; loadYT();
+    // If the YouTube API is blocked or slow, fall back to a plain embed that starts at this second
+    clearTimeout(window._ytFallback);
+    window._ytFallback = setTimeout(() => {
+      if (ytReady) return;
+      const box = $(".screen"), old = box.querySelector("iframe,#yt");
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/wGbzuPMRGGU?start=${pending ?? sec}&autoplay=1&rel=0&playsinline=1`;
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.title = "エバーグリーン MV";
+      if (old) old.replaceWith(f); else box.prepend(f);
+    }, 5000);
+  }
   else { YTP.seekTo(sec, true); YTP.playVideo(); }
   if (matchMedia("(max-width: 959px)").matches) $("#stage").scrollIntoView({ behavior: "smooth", block: "start" });
   const s = sceneAt(sec); if (s) $("#np").textContent = `${s.time}　${s.scene}`;
