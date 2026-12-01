@@ -67,16 +67,34 @@ function showLogin(msg) {
   $("#who").innerHTML = "";
   $("#main").innerHTML = `<form class="login" id="lf">
     <h2 style="margin:0">管理員登入</h2>
-    <p class="hint">輸入你的信箱，會寄一封登入連結給你，點連結就會回到這裡。</p>
-    <input type="email" id="em" required placeholder="you@example.com" autocomplete="email">
-    <button class="btn" type="submit">寄登入連結</button>
+    <input type="email" id="em" required placeholder="信箱" autocomplete="username">
+    <input type="password" id="pw" placeholder="密碼" autocomplete="current-password">
+    <button class="btn" type="submit">登入</button>
+    <button class="btn ghost" type="button" id="magic">沒有密碼？寄登入連結到信箱</button>
+    <p class="hint">登入連結每小時只能寄幾封，常用的話建議設定密碼。</p>
     <p class="msg" id="lm">${esc(msg || "")}</p></form>`;
   $("#lf").addEventListener("submit", async e => {
     e.preventDefault();
-    $("#lm").textContent = "寄送中…";
-    const { error } = await sb.auth.signInWithOtp({ email: $("#em").value.trim(), options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
-    $("#lm").textContent = error ? "寄送失敗：" + error.message : "已寄出，去信箱點連結吧。";
+    const email = $("#em").value.trim(), password = $("#pw").value;
+    if (!password) { $("#lm").textContent = "請輸入密碼，或按下面寄登入連結"; return; }
+    $("#lm").textContent = "登入中…";
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) { $("#lm").textContent = "登入失敗：" + (error.message === "Invalid login credentials" ? "信箱或密碼不對" : error.message); return; }
+    location.reload();
   });
+  $("#magic").addEventListener("click", async () => {
+    const email = $("#em").value.trim(); if (!email) { $("#lm").textContent = "先填信箱"; return; }
+    $("#lm").textContent = "寄送中…";
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+    $("#lm").textContent = error ? (/rate limit/i.test(error.message) ? "這小時寄太多封了，等一小時再試，或改用密碼登入" : "寄送失敗：" + error.message) : "已寄出，去信箱點連結吧。";
+  });
+}
+
+// Signed-in admin can set or change their password
+function pwBox() {
+  const name = prompt("設定新密碼（至少 8 個字）"); if (!name) return;
+  if (name.length < 8) { alert("至少 8 個字"); return; }
+  sb.auth.updateUser({ password: name }).then(({ error }) => alert(error ? "設定失敗：" + error.message : "密碼設定好了，下次可以直接用信箱＋密碼登入。"));
 }
 
 async function loadAll() {
@@ -265,7 +283,8 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { showLogin(); return; }
   const { data: me } = await sb.rpc("claim_admin");
-  $("#who").innerHTML = `<span>${esc(session.user.email)}</span><button class="sug" id="out" type="button">登出</button>`;
+  $("#who").innerHTML = `<span>${esc(session.user.email)}</span><button class="sug" id="setpw" type="button">設定密碼</button><button class="sug" id="out" type="button">登出</button>`;
+  $("#setpw").addEventListener("click", pwBox);
   $("#out").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
   if (!me) { $("#main").innerHTML = `<p class="empty">你已登入，但還不是管理員。請把這個帳號加進 admins 名單。<br><small>使用者 ID：${esc(session.user.id)}</small></p>`; return; }
   tab = tabOf();
