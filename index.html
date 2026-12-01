@@ -51,7 +51,7 @@
   <h2>關於本站</h2>
   <ul>
     <li><b>非官方粉絲整理</b>：本站與任天堂、The Pokémon Company、Game Freak、Creatures、Official髭男dism 及其唱片公司、MADHOUSE 都沒有任何關係。</li>
-    <li><b>版權</b>：寶可夢名稱與「エバーグリーン」MV 的版權歸原權利人所有。本站不放 MV 畫面，寶可夢小圖為遊戲內像素圖，版權同屬原權利人，影片一律用 YouTube 官方嵌入播放，請到 <a href="https://www.youtube.com/watch?v=wGbzuPMRGGU" target="_blank" rel="noopener">官方頻道</a>支持。卡片框線與配色是本站原創設計。</li>
+    <li><b>版權</b>：寶可夢名稱與「エバーグリーン」MV 的版權歸原權利人所有。場景小縮圖取自 MV、寶可夢小圖為遊戲內像素圖，僅作為辨識對照用，版權同屬原權利人；影片一律用 YouTube 官方嵌入播放，請到 <a href="https://www.youtube.com/watch?v=wGbzuPMRGGU" target="_blank" rel="noopener">官方頻道</a>支持。卡片框線與配色是本站原創設計。</li>
     <li><b>不營利</b>：本站不放廣告、不收費、不販售任何東西，純粹記錄 MV 裡出現了哪些寶可夢。</li>
     <li><b>下架</b>：如果你是權利人，認為本站有任何內容不妥，請按下面的「聯絡站長」告知，站長收到後會立即下架或修改。</li>
     <li><b>資料</b>：寶可夢名稱與編號來自公開圖鑑資料，出現時間與位置由站長和網友逐格辨識，可能有錯，歡迎按「提建議」更正。</li>
@@ -139,10 +139,11 @@ function tilesOf(list, activeName) {
 function card(s, hit, activeName) {
   const list = pks(s);
   return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
-    <div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
+    <div class="shead"><button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
+    <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span>
       <button class="sug" data-sug="${s.id}" type="button">提建議</button></div>
-    <div><span class="theme">主題：${esc(s.theme)}</span></div>
+    <div><span class="theme">主題：${esc(s.theme)}</span></div></div></div>
     ${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
     ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}
   </article>`;
