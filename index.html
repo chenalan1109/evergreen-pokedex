@@ -99,7 +99,7 @@ function card(s, hit, activeName) {
   return `<article class="scene${hit ? " hit" : ""}" id="s${s.sec}">
     <div class="meta"><a class="time" href="${YT}${s.sec}s" target="_blank" rel="noopener">${esc(s.time)}</a>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span>
-      <button class="sug" data-sug="${s.sec}" type="button">提建議</button></div>
+      <button class="sug" data-sug="${s.id}" type="button">提建議</button></div>
     <div><span class="theme" data-t="${esc(s.theme)}" role="button" tabindex="0">主題：${esc(s.theme)}</span></div>
     ${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
     ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}
@@ -186,12 +186,12 @@ function chipsFor(input, box) {
   box.innerHTML = names.map(n => { const f = lookup(n); return f ? `<span class="ok">${no(f.dex)} ${esc(f.name)}</span>` : `<span class="bad">${esc(n)}？找不到這個名字</span>`; }).join("");
 }
 function showNow() {
-  const s = DATA.find(x => x.sec === Number($("#fTime").value));
+  const s = DATA.find(x => x.id === Number($("#fTime").value));
   $("#fNow").innerHTML = s ? `目前列了：${s.pokemon.filter(p => p.dex).map(p => esc(p.name)).join("、") || "（無）"}` : "";
 }
 function openSuggest(sec) {
   if (!HAS_DB) { alert("建議功能還沒開放，敬請期待！"); return; }
-  $("#fTime").innerHTML = DATA.map(s => `<option value="${s.sec}">${esc(s.time)}　${esc(s.scene)}</option>`).join("");
+  $("#fTime").innerHTML = DATA.map(s => `<option value="${s.id}">${esc(s.time)}　${esc(s.scene)}</option>`).join("");
   if (sec != null) $("#fTime").value = sec;
   ["#fHas", "#fNot", "#fNote", "#fHp"].forEach(id => $(id).value = "");
   $("#cHas").innerHTML = $("#cNot").innerHTML = ""; $("#fMsg").textContent = ""; $("#fSend").disabled = false;
@@ -210,10 +210,10 @@ $("#sform").addEventListener("submit", async e => {
   if ($("#fHp").value) { dlg.close(); return; }
   const last = Number(localStorage.getItem("mv_last") || 0);
   if (Date.now() - last < 15000) { $("#fMsg").textContent = "送太快了，等幾秒再送"; return; }
-  const sec = Number($("#fTime").value), s = DATA.find(x => x.sec === sec);
+  const id = Number($("#fTime").value), s = DATA.find(x => x.id === id);
   $("#fSend").disabled = true; $("#fMsg").textContent = "送出中…";
   try {
-    const r = await rest("suggestions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ sec, time: s.time, has, not_has: not, note: note || null }) });
+    const r = await rest("suggestions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ sec: id, time: s.time, has, not_has: not, note: note || null }) });
     if (!r.ok) throw new Error(r.status);
     try { localStorage.setItem("mv_last", Date.now()); } catch (_) {}
     $("#fMsg").textContent = "收到了，謝謝你！管理員看過之後會更新。";
@@ -226,7 +226,7 @@ $("#sform").addEventListener("submit", async e => {
 const r0 = location.hash.slice(1); if (["time", "theme", "pokemon"].includes(r0)) route = r0;
 if (!HAS_DB) $("#suggestTop").title = "建議功能即將開放";
 Promise.all([loadScenes(), loadNames()]).then(([d]) => {
-  DATA = d.sort((a, b) => a.sec - b.sec);
+  DATA = d.sort((a, b) => a.id - b.id);
   $("#dl").innerHTML = NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("");
   stats(); render();
 }).catch(() => { $("#view").innerHTML = '<p class="empty">資料載入失敗，請重新整理頁面。</p>'; });

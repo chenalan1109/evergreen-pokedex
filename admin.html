@@ -101,7 +101,7 @@ function render() {
   $("#main").innerHTML = `<p class="hint" style="margin-top:16px">共 ${list.length} 筆。勾選要採納的項目再按「採納勾選的」，沒勾的會忽略。</p><div class="list">` + list.map(s => {
     const { scene, items } = plan(s);
     const when = new Date(s.created_at).toLocaleString("zh-TW", { hour12: false });
-    const head = `<h3><a class="time" href="https://www.youtube.com/watch?v=wGbzuPMRGGU&t=${s.sec}s" target="_blank" rel="noopener">${esc(s.time || s.sec + "s")}</a>${esc(scene ? scene.scene : "（找不到場景）")}<span class="when">${esc(when)}</span>${s.status !== "pending" ? `<span class="status ${s.status}">${s.status === "accepted" ? "已採納" : "不採納"}</span>` : ""}</h3>`;
+    const head = `<h3><a class="time" href="https://www.youtube.com/watch?v=wGbzuPMRGGU&t=${scene ? scene.sec : 0}s" target="_blank" rel="noopener">${esc(s.time || "")}</a>${esc(scene ? scene.scene : "（找不到場景）")}<span class="when">${esc(when)}</span>${s.status !== "pending" ? `<span class="status ${s.status}">${s.status === "accepted" ? "已採納" : "不採納"}</span>` : ""}</h3>`;
     const cur = scene ? `<div class="cur">目前：${scene.pokemon.map(p => esc(p.name)).join("、") || "（無）"}</div>` : "";
     const tagTxt = { add: ["add", "新增"], addunk: ["warn", "新增？"], dup: ["", "重複"], del: ["del", "刪除"], miss: ["", "略過"] };
     const its = `<div class="items">${items.map((it, i) => `<label><input type="checkbox" data-i="${i}" ${it.on ? "checked" : ""} ${s.status !== "pending" || it.kind === "dup" || it.kind === "miss" ? "disabled" : ""}><span class="tag ${tagTxt[it.kind][0]}">${tagTxt[it.kind][1]}</span>${esc(it.label)}${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</label>`).join("")}</div>`;
@@ -156,7 +156,7 @@ function showImport() {
     $("#imp").disabled = true; $("#im").textContent = "匯入中…";
     try {
       const d = await fetch("data.json", { cache: "no-store" }).then(r => r.json());
-      const { error } = await sb.from("scenes").upsert(d.map(s => ({ sec: s.sec, data: s })));
+      const { error } = await sb.from("scenes").upsert(d.map(s => ({ sec: s.id, data: s })));
       if (error) throw error;
       await loadAll(); render();
     } catch (e) { $("#im").textContent = "匯入失敗：" + (e.message || e); $("#imp").disabled = false; }
