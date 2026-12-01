@@ -8,7 +8,7 @@
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&family=DotGothic16&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
@@ -38,6 +38,7 @@
     <input type="search" id="q" autocomplete="off">
     <label class="toggle"><input type="checkbox" id="unsure" checked> 顯示待確認</label>
     <button class="btn" id="suggestTop" type="button">＋ 提修改建議</button>
+    <button class="btn ghost" id="editBtn" type="button" hidden>✎ 編輯模式</button>
   </div>
   <div class="legend">
     <span class="tile-mini">確定</span><span class="tile-mini q">待確認 ?</span>
@@ -67,9 +68,10 @@
       <select id="fTime" required></select>
     </label>
     <div id="fNow" class="now"></div>
-    <label>有（畫面裡有、但這裡沒列的）
-      <input id="fHas" list="dl" autocomplete="off" placeholder="例如：皮卡丘、伊布（可用頓號或空白分隔）">
+    <label>有（畫面裡有、但這裡沒列的；也可以補位置）
+      <input id="fHas" list="dl" autocomplete="off" placeholder="例如：皮卡丘（右下海報）、伊布">
     </label>
+    <p class="hint" style="margin:-4px 0 0">位置寫在名字後面的括號裡。已經列了的寶可夢也可以這樣寫，就是建議改牠的位置小字。</p>
     <div class="chk" id="cHas"></div>
     <label>沒有（這裡列了、但其實沒出現的）
       <input id="fNot" list="dl" autocomplete="off" placeholder="例如：小火龍">
@@ -90,6 +92,7 @@
   </form>
 </dialog>
 <datalist id="dl"></datalist>
+<div class="toast" id="toast" role="status" hidden></div>
 <dialog id="cdlg">
   <form id="cform" method="dialog">
     <h2>聯絡站長</h2>
@@ -113,8 +116,8 @@
   </form>
 </dialog>
 
-<script src="config.js?v=4"></script>
-<script src="common.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="common.js?v=5"></script>
 <script>
 let DATA = [], route = "time", pick = null;
 const showQ = () => $("#unsure").checked;
@@ -137,6 +140,7 @@ function tilesOf(list, activeName) {
     (unk.length ? `<div class="unk">未辨識：${unk.map(p => `<span>${esc(p.name)}${p.where ? `（${esc(p.where)}）` : ""}</span>`).join("")}</div>` : "");
 }
 function card(s, hit, activeName) {
+  if (EDITING) return editCard(s, hit);
   const list = pks(s);
   return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
     <button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
@@ -221,11 +225,93 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-p]"); if (c) { go("pokemon", c.dataset.p); return; }
 });
 
+/* ---------- on-page edit mode (admins only) ---------- */
+// Signed in on admin.html in this browser and listed as admin -> an "編輯模式" button appears.
+// In edit mode every scene card is editable in place and each change is saved to Supabase at once.
+let SB = null, EDITING = false;
+function editTile(p, i) {
+  return `<div class="tile etile${p.uncertain ? " q" : ""}">
+    <button class="ex" data-edel="${i}" type="button" title="刪除" aria-label="刪除 ${esc(p.name)}">×</button>
+    ${spriteImg(p.dex)}<span class="no">${no(p.dex)}</span><span class="nm">${esc(p.name)}</span>
+    <input class="ew" data-ew="${i}" value="${esc(p.where || "")}" placeholder="位置" maxlength="40" aria-label="${esc(p.name)} 的位置">
+    <label class="eq"><input type="checkbox" data-eq="${i}" ${p.uncertain ? "checked" : ""}> 待確認</label></div>`;
+}
+function editCard(s, hit) {
+  const idx = s.pokemon.map((p, i) => [p, i]);
+  const known = idx.filter(([p]) => p.dex), unk = idx.filter(([p]) => !p.dex);
+  return `<article class="scene editing${hit ? " hit" : ""}" id="s${s.id}" data-sec="${s.sec}" data-sid="${s.id}">
+    <button class="thumb" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"></button>
+    <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button">▶ ${esc(s.time)}</button><span class="count">${known.length} 隻</span></div>
+      <input class="einp e-scene" value="${esc(s.scene)}" maxlength="40" placeholder="場景名稱" aria-label="場景名稱">
+      <input class="einp e-theme" value="${esc(s.theme)}" maxlength="40" placeholder="主題" aria-label="主題"></div>
+    <div class="sbody">
+      <div class="eadd"><input class="einp e-add" list="dl" autocomplete="off" placeholder="加入寶可夢，例如：皮卡丘（右下海報）、133"><button class="btn" data-eadd type="button">加入</button></div>
+      ${known.length ? `<div class="tiles">${known.map(([p, i]) => editTile(p, i)).join("")}</div>` : ""}
+      ${unk.length ? `<div class="unk">未辨識：${unk.map(([p, i]) => `<span>${esc(p.name)}${p.where ? `（${esc(p.where)}）` : ""} <button class="ex in" data-edel="${i}" type="button" aria-label="刪除">×</button></span>`).join("")}</div>` : ""}
+      <input class="einp e-notes" value="${esc((s.notes || []).join("、"))}" placeholder="備註（用頓號分隔）" aria-label="備註">
+    </div></article>`;
+}
+let toastT;
+function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, bad ? 4000 : 1500); }
+async function saveScene(s, rerender) {
+  if (rerender) { const el = document.getElementById("s" + s.id); if (el) el.outerHTML = card(s, false); stats(); timeline(); }
+  toast("儲存中…");
+  const data = { ...s };
+  const { error } = await SB.from("scenes").update({ data, updated_at: new Date().toISOString() }).eq("sec", s.id);
+  toast(error ? "儲存失敗：" + error.message : "已儲存 ✓", !!error);
+}
+const sceneOf = el => DATA.find(x => x.id === Number(el.closest("[data-sid]")?.dataset.sid));
+function addTo(s, input) {
+  const bad = [];
+  splitEntries(input.value).forEach(t => {
+    const { name, where } = parseEntry(t), f = lookup(name);
+    if (!f) { bad.push(name); return; }
+    const ex = s.pokemon.find(p => p.dex === f.dex);
+    if (ex) { if (where) ex.where = where; return; }
+    s.pokemon.push({ dex: f.dex, name: f.name, gen: f.gen, en: f.en, uncertain: false, where });
+  });
+  s.pokemon.sort((a, b) => (a.dex ?? 99999) - (b.dex ?? 99999));
+  saveScene(s, true);
+  if (bad.length) setTimeout(() => toast("找不到：" + bad.join("、"), true), 900);
+}
+document.addEventListener("click", e => {
+  if (!EDITING) return;
+  const d = e.target.closest("[data-edel]"); if (d) { const s = sceneOf(d); s.pokemon.splice(Number(d.dataset.edel), 1); saveScene(s, true); return; }
+  const a = e.target.closest("[data-eadd]"); if (a) { const s = sceneOf(a); addTo(s, a.parentNode.querySelector(".e-add")); }
+}, true);
+document.addEventListener("keydown", e => { if (EDITING && e.key === "Enter" && e.target.matches(".e-add")) { e.preventDefault(); addTo(sceneOf(e.target), e.target); } });
+document.addEventListener("change", e => {
+  if (!EDITING) return; const t = e.target, s = t.closest("[data-sid]") && sceneOf(t); if (!s) return;
+  if (t.matches("[data-eq]")) { s.pokemon[Number(t.dataset.eq)].uncertain = t.checked; saveScene(s, true); }
+  else if (t.matches("[data-ew]")) { s.pokemon[Number(t.dataset.ew)].where = t.value.trim(); saveScene(s); }
+  else if (t.matches(".e-scene,.e-theme")) {
+    const v = t.value.trim(); if (!v) { toast("場景名稱和主題不能空白", true); t.value = t.matches(".e-scene") ? s.scene : s.theme; return; }
+    s[t.matches(".e-scene") ? "scene" : "theme"] = v; saveScene(s); timeline();
+  }
+  else if (t.matches(".e-notes")) { s.notes = t.value.split(/[、,，]/).map(x => x.trim()).filter(Boolean); saveScene(s); }
+});
+function setEditing(on) {
+  EDITING = on; document.body.classList.toggle("editmode", on);
+  $("#editBtn").textContent = on ? "✓ 完成編輯" : "✎ 編輯模式";
+  $("#editBtn").classList.toggle("ghost", !on);
+  if (on && (route !== "time" || $("#q").value)) { go("time"); return; }
+  render();
+}
+$("#editBtn").addEventListener("click", () => setEditing(!EDITING));
+async function initAdmin() {
+  if (!HAS_DB || !Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k))) return;
+  await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  SB = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  const { data: { session } } = await SB.auth.getSession(); if (!session) return;
+  const { data: admin } = await SB.rpc("is_admin"); if (!admin) return;
+  $("#editBtn").hidden = false;
+}
+
 /* ---------- suggestion form ---------- */
 const dlg = $("#dlg");
 function chipsFor(input, box) {
-  const names = splitNames(input.value);
-  box.innerHTML = names.map(n => { const f = lookup(n); return f ? `<span class="ok">${no(f.dex)} ${esc(f.name)}</span>` : `<span class="bad">${esc(n)}？找不到這個名字</span>`; }).join("");
+  box.innerHTML = splitEntries(input.value).map(t => { const { name, where } = parseEntry(t), f = lookup(name);
+    return f ? `<span class="ok">${no(f.dex)} ${esc(f.name)}${where ? `・${esc(where)}` : ""}</span>` : `<span class="bad">${esc(name)}？找不到這個名字</span>`; }).join("");
 }
 function showNow() {
   const s = DATA.find(x => x.id === Number($("#fTime").value));
@@ -246,7 +332,7 @@ $("#fNot").addEventListener("input", () => chipsFor($("#fNot"), $("#cNot")));
 $("#fCancel").addEventListener("click", () => dlg.close());
 $("#sform").addEventListener("submit", async e => {
   e.preventDefault();
-  const has = splitNames($("#fHas").value), not = splitNames($("#fNot").value), note = $("#fNote").value.trim();
+  const has = splitEntries($("#fHas").value), not = splitEntries($("#fNot").value).map(t => parseEntry(t).name), note = $("#fNote").value.trim();
   const id0 = Number($("#fTime").value), s0 = DATA.find(x => x.id === id0);
   let theme = $("#fTheme").value.trim(); if (s0 && theme === s0.theme) theme = "";
   if (!has.length && !not.length && !theme) { $("#fMsg").textContent = "「有」「沒有」「主題」至少填一個喔"; return; }
@@ -361,6 +447,7 @@ Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   DATA = d.sort((a, b) => a.id - b.id);
   $("#dl").innerHTML = NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("");
   stats(); timeline(); render();
+  initAdmin().catch(() => {});
 }).catch(() => { $("#view").innerHTML = '<p class="empty">資料載入失敗，請重新整理頁面。</p>'; });
 </script>
 </body>

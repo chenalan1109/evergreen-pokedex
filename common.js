@@ -51,3 +51,19 @@ function lookup(s) {
 }
 // split "皮卡丘、伊布, 小火龍 傑尼龜" into names
 const splitNames = s => String(s).split(/[、,，\s\/]+/).map(x => x.trim()).filter(Boolean);
+// Like splitNames, but keeps a location in brackets with its name: "皮卡丘（右下 海報）、伊布" -> ["皮卡丘（右下 海報）", "伊布"]
+function splitEntries(str) {
+  const out = []; let cur = "", depth = 0;
+  for (const ch of String(str)) {
+    if ("（(".includes(ch)) depth++;
+    if ("）)".includes(ch)) depth = Math.max(0, depth - 1);
+    if (depth === 0 && /[、,，\s\/]/.test(ch)) { if (cur.trim()) out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+// "皮卡丘（海報）" -> { name: "皮卡丘", where: "海報" }
+function parseEntry(t) {
+  const m = String(t).trim().match(/^(.+?)\s*[（(]\s*(.*?)\s*[）)]$/);
+  return m ? { name: m[1].trim(), where: m[2] } : { name: String(t).trim(), where: "" };
+}

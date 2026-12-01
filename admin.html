@@ -7,7 +7,7 @@
 <title>建議審核後台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <style>
 .login{max-width:420px;margin:40px auto;display:flex;flex-direction:column;gap:10px}
 .login input{font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
@@ -57,8 +57,8 @@
 </header>
 <main class="wrap" id="main"><p class="empty">載入中…</p></main>
 
-<script src="config.js?v=4"></script>
-<script src="common.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="common.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 let sb, SCENES = new Map(), SUGG = [], tab = "pending";
@@ -112,14 +112,16 @@ function plan(s) {
   const scene = SCENES.get(s.sec);
   const cur = scene ? scene.pokemon : [];
   const items = [];
-  (s.has || []).forEach(n => {
-    const f = lookup(n);
-    if (f && cur.some(p => p.dex === f.dex)) items.push({ kind: "dup", label: `${no(f.dex)} ${f.name}`, note: "已經在清單裡", on: false });
-    else if (f) items.push({ kind: "add", label: `${no(f.dex)} ${f.name}`, sp: f, on: true });
-    else items.push({ kind: "addunk", label: n, note: "名字對不到圖鑑，會加進「未辨識」", on: false, raw: n });
+  (s.has || []).forEach(raw => {
+    const { name: n, where } = parseEntry(raw), f = lookup(n);
+    const ex = f && cur.find(p => p.dex === f.dex);
+    if (ex && where && where !== (ex.where || "")) items.push({ kind: "where", label: `${no(f.dex)} ${f.name}：「${ex.where || "（無）"}」→「${where}」`, target: ex, value: where, on: true });
+    else if (ex) items.push({ kind: "dup", label: `${no(f.dex)} ${f.name}`, note: "已經在清單裡", on: false });
+    else if (f) items.push({ kind: "add", label: `${no(f.dex)} ${f.name}${where ? `（${where}）` : ""}`, sp: f, where, on: true });
+    else items.push({ kind: "addunk", label: raw, note: "名字對不到圖鑑，會加進「未辨識」", on: false, raw: n, where });
   });
-  (s.not_has || []).forEach(n => {
-    const f = lookup(n);
+  (s.not_has || []).forEach(raw => {
+    const n = parseEntry(raw).name, f = lookup(n);
     const hit = cur.find(p => (f && p.dex === f.dex) || p.name === n);
     if (hit) items.push({ kind: "del", label: hit.dex ? `${no(hit.dex)} ${hit.name}` : hit.name, target: hit, on: true });
     else items.push({ kind: "miss", label: f ? `${no(f.dex)} ${f.name}` : n, note: "清單裡本來就沒有", on: false });
@@ -139,7 +141,7 @@ function render() {
     const when = new Date(s.created_at).toLocaleString("zh-TW", { hour12: false });
     const head = `<h3><a class="time" href="https://www.youtube.com/watch?v=wGbzuPMRGGU&t=${scene ? scene.sec : 0}s" target="_blank" rel="noopener">${esc(s.time || "")}</a>${esc(scene ? scene.scene : "（找不到場景）")}<span class="when">${esc(when)}</span>${s.status !== "pending" ? `<span class="status ${s.status}">${s.status === "accepted" ? "已採納" : "不採納"}</span>` : ""}</h3>`;
     const cur = scene ? `<div class="cur">目前：${scene.pokemon.map(p => esc(p.name)).join("、") || "（無）"}</div>` : "";
-    const tagTxt = { add: ["add", "新增"], addunk: ["warn", "新增？"], dup: ["", "重複"], del: ["del", "刪除"], miss: ["", "略過"], theme: ["th", "主題"] };
+    const tagTxt = { where: ["th", "位置"], add: ["add", "新增"], addunk: ["warn", "新增？"], dup: ["", "重複"], del: ["del", "刪除"], miss: ["", "略過"], theme: ["th", "主題"] };
     const its = `<div class="items">${items.map((it, i) => `<label><input type="checkbox" data-i="${i}" ${it.on ? "checked" : ""} ${s.status !== "pending" || it.kind === "dup" || it.kind === "miss" ? "disabled" : ""}><span class="tag ${tagTxt[it.kind][0]}">${tagTxt[it.kind][1]}</span>${esc(it.label)}${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</label>`).join("")}</div>`;
     const note = s.note ? `<div class="note">補充：${esc(s.note)}</div>` : "";
     const acts = s.status === "pending" ? `<div class="row2"><label class="toggle"><input type="checkbox" class="unsure"> 新增的先標「待確認」</label><span style="flex:1"></span><button class="btn no" data-act="reject">不採納</button><button class="btn" data-act="accept">採納勾選的</button></div>`
@@ -161,8 +163,9 @@ async function decide(id, act, card) {
       const unsure = card.querySelector(".unsure").checked;
       let list = scene.pokemon.filter(p => !chosen.some(it => it.kind === "del" && it.target.name === p.name && it.target.dex === p.dex));
       chosen.forEach(it => {
-        if (it.kind === "add") list.push({ dex: it.sp.dex, name: it.sp.name, gen: it.sp.gen, en: it.sp.en, uncertain: unsure, where: "" });
-        if (it.kind === "addunk") list.push({ dex: null, name: it.raw, gen: null, en: "", uncertain: true, where: "" });
+        if (it.kind === "add") list.push({ dex: it.sp.dex, name: it.sp.name, gen: it.sp.gen, en: it.sp.en, uncertain: unsure, where: it.where || "" });
+        if (it.kind === "addunk") list.push({ dex: null, name: it.raw, gen: null, en: "", uncertain: true, where: it.where || "" });
+        if (it.kind === "where") { const p = list.find(p => p.dex === it.target.dex && (p.where || "") === (it.target.where || "")); if (p) p.where = it.value; }
       });
       list.sort((a, b) => (a.dex ?? 99999) - (b.dex ?? 99999));
       const th = chosen.find(it => it.kind === "theme");

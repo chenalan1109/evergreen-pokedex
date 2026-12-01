@@ -167,3 +167,21 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
   .tile .nm{font-size:.85rem}
   .scene{padding:10px 10px 12px}
 }
+
+/* ---------- on-page edit mode (admins) ---------- */
+.einp{font:inherit;font-size:.88rem;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0}
+.einp:focus{border-color:var(--accent);outline:none}
+.e-scene{font-weight:700}
+.eadd{display:flex;gap:8px}.eadd .btn{padding:6px 14px;flex:none}
+.etile{cursor:default;padding-top:10px}
+.etile .ew{font:inherit;font-size:.75rem;width:100%;margin-top:4px;padding:3px 6px;border:1px dashed var(--line);border-radius:6px;background:transparent;color:var(--muted);text-align:center}
+.etile .ew:focus{border-style:solid;border-color:var(--accent);color:var(--ink);outline:none}
+.etile .eq{display:flex;gap:4px;align-items:center;font-size:.72rem;color:var(--muted);margin-top:4px;cursor:pointer}
+.ex{position:absolute;top:4px;right:4px;width:22px;height:22px;display:grid;place-items:center;font:inherit;font-size:14px;line-height:1;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+.ex:hover{background:var(--red);color:#fff}
+.ex.in{position:static;display:inline-grid;width:18px;height:18px;font-size:12px}
+.scene.editing{border-color:var(--accent);border-style:dashed}
+body.editmode #suggestTop{display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);font-size:.88rem;font-weight:700;padding:8px 16px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.toast.bad{background:var(--red);color:#fff}
+.toast[hidden]{display:none}
