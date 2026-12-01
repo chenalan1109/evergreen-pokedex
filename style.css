@@ -185,3 +185,22 @@ body.editmode #suggestTop{display:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);font-size:.88rem;font-weight:700;padding:8px 16px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .toast.bad{background:var(--red);color:#fff}
 .toast[hidden]{display:none}
+/* balance the title block against the thumbnail: centered vertically, items on one center line */
+.scene .sinfo{align-self:center;gap:10px}
+.scene .meta{align-items:center}
+.scene .sinfo .theme{display:inline-block;line-height:1.5}
+.scene .sug{align-self:center}
+.trow{display:flex;align-items:center;gap:8px}
+.trow .theme{min-width:0}
+.trow .sug{margin-left:auto;flex:none}
+@media (max-width:600px){
+  .scene{grid-template-areas:"thumb meta" "trow trow" "body body";align-items:center}
+  .scene .sinfo{display:contents}
+  .scene .meta{grid-area:meta}
+  .scene .trow{grid-area:trow}
+  .scene:not(:has(.thumb)){grid-template-areas:"meta" "trow" "body"}
+}
+@media (max-width:600px){
+  .scene.editing{grid-template-areas:"thumb info" "body body"}
+  .scene.editing .sinfo{display:flex}
+}
