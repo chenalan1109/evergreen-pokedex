@@ -236,3 +236,15 @@ body.editmode #suggestTop{display:none}
 .hv-b{white-space:nowrap;flex:none}
 #hvT{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:620px){.hv-top{font-size:.85rem}.hv-b{padding:6px 10px;font-size:.8rem}}
+
+/* "還沒找到的寶可夢？" */
+.miss-btn{font:inherit;font-size:.7rem;margin-left:6px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;vertical-align:1px}
+.miss-btn:hover{color:var(--accent);border-color:var(--accent)}
+.mdlg{width:min(960px,calc(100vw - 24px));padding:16px;display:none;flex-direction:column;gap:10px}
+.mdlg[open]{display:flex}
+.m-head{display:flex;align-items:center;gap:10px}.m-head h2{flex:1}
+.mdlg .hint{margin:0}
+.m-gens{display:flex;flex-wrap:wrap;gap:6px}
+.m-gens .chip{font:inherit;font-size:.78rem;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.m-gens .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#mList{overflow:auto;min-height:0;flex:1}

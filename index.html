@@ -8,7 +8,7 @@
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&family=DotGothic16&display=swap">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header>
@@ -60,10 +60,16 @@
   <div class="foot-row"><button class="btn" id="contactBtn" type="button">✉ 聯絡站長</button><a class="admin-link" href="admin.html">管理員後台</a></div>
 </footer>
 
-<dialog id="hv" aria-label="高清畫面">
+<dialog id="hv" aria-label="放大畫面">
   <div class="hv-top"><b id="hvT"></b><span style="flex:1"></span><button class="hv-b" id="hvPlay" type="button">▶ 看影片</button><button class="hv-b" id="hvX" type="button">關閉 ✕</button></div>
   <div class="hv-sc"><img id="hvI" alt=""></div>
   <div class="hv-bot"><span class="hv-tip">點圖放大到那個位置，再點一次縮回</span><div id="hvL"></div></div>
+</dialog>
+<dialog id="mdlg" class="mdlg">
+  <div class="m-head"><h2 id="mTitle">還沒找到的寶可夢</h2><button class="btn ghost" id="mX" type="button">關閉</button></div>
+  <p class="hint">據說每一隻都至少出現過一次！在 MV 裡看到下面哪一隻，點牠就能告訴我們在哪一幕。</p>
+  <div class="m-gens" id="mGens"></div>
+  <div class="tiles" id="mList"></div>
 </dialog>
 <dialog id="dlg">
   <form id="sform" method="dialog">
@@ -148,7 +154,7 @@ function card(s, hit, activeName) {
   if (EDITING) return editCard(s, hit);
   const list = pks(s);
   return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
-    <button class="thumb" data-hd="${s.id}" type="button" aria-label="看 ${esc(s.time)} 的高清畫面"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"><span class="zoom" aria-hidden="true">🔍 高清</span></button>
+    <button class="thumb" data-hd="${s.id}" type="button" aria-label="放大看 ${esc(s.time)} 的畫面"><img src="thumbs/${s.id}.webp" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.parentNode.remove()"><span class="zoom" aria-hidden="true">🔍 放大</span></button>
     <div class="sinfo"><div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="跳到 ${esc(s.time)} 並定格">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span></div>
       <div class="trow"><span class="theme">主題：${esc(s.theme)}</span>${likeBtn(s)}${s.confirmed ? '<span class="done" title="管理員已確認這一幕的寶可夢都登錄完了">✓ 已確認</span>' : `<button class="sug" data-sug="${s.id}" type="button">提建議</button>`}</div></div>
@@ -164,10 +170,20 @@ function timeline() {
       <span class="tlt">${esc(s.time)}</span><span class="tln">${s.confirmed ? '<i class="tlok" title="已確認">✓</i>' : ""}${esc(s.scene)}<small>${esc(s.theme)}</small></span>
       <span class="tlbar"><i style="width:${Math.round(n / max * 100)}%"></i></span><span class="tlc">${n}</span></button></li>`; }).join("");
 }
+let MISSING = [], missGen = 0;
+function openMissing() {
+  const gens = [...new Set(MISSING.map(m => m[2]))].sort((a, b) => a - b);
+  const list = missGen ? MISSING.filter(m => m[2] === missGen) : MISSING;
+  $("#mTitle").textContent = `還沒找到的寶可夢（${MISSING.length} 種）`;
+  $("#mGens").innerHTML = [0, ...gens].map(g => `<button type="button" class="chip${g === missGen ? " on" : ""}" data-mgen="${g}">${g ? `第${g}代（${MISSING.filter(m => m[2] === g).length}）` : "全部"}</button>`).join("");
+  $("#mList").innerHTML = list.map(([dex, name, , en]) => `<button class="tile" data-miss="${esc(name)}" title="${esc(en)}" type="button">${spriteImg(dex)}<span class="no">${no(dex)}</span><span class="nm">${esc(name)}</span></button>`).join("") || '<p class="note">這一代全部找到了 🎉</p>';
+  if (!mdlg.open) mdlg.showModal();
+}
 function stats() {
   const all = new Set(), sure = new Set(); let n = 0;
   DATA.forEach(s => s.pokemon.forEach(p => { if (!p.dex) return; all.add(p.dex); n++; if (!p.uncertain) sure.add(p.dex); }));
-  $("#stats").innerHTML = `<span><b>${DATA.length}</b>場景</span><span><b>${all.size}</b>種寶可夢</span><span><b>${sure.size}</b>種確定</span><span><b>${n}</b>次出現</span>`;
+  MISSING = NAMES.filter(([dex]) => !all.has(dex));
+  $("#stats").innerHTML = `<span><b>${DATA.length}</b>場景</span><span><b>${all.size}</b>/${NAMES.length} 種寶可夢<button class="miss-btn" id="missBtn" type="button">還沒找到的寶可夢？</button></span><span><b>${sure.size}</b>種確定</span><span><b>${n}</b>次出現</span>`;
 }
 function viewTime() {
   const q = $("#q").value.trim(); const sec = toSec(q);
@@ -219,7 +235,7 @@ window.addEventListener("hashchange", () => { const r = location.hash.slice(1); 
 $("#q").addEventListener("input", () => { if (route !== "time") pick = null; render(); });
 $("#unsure").addEventListener("change", render);
 /* HD frame viewer: compare the scene's list against the picture */
-const hv = $("#hv"); let hvSec = null;
+const hv = $("#hv"), mdlg = $("#mdlg"); let hvSec = null;
 function openHD(id) {
   const s = DATA.find(x => x.id === id); if (!s) return;
   hvSec = s.sec; hv.classList.remove("z");
@@ -239,6 +255,10 @@ hv.addEventListener("click", e => {
   } else if (e.target === hv || e.target.classList.contains("hv-sc")) hv.close();
 });
 document.addEventListener("click", e => {
+  if (e.target.closest("#missBtn")) { missGen = 0; openMissing(); return; }
+  const mg = e.target.closest("[data-mgen]"); if (mg) { missGen = Number(mg.dataset.mgen); openMissing(); $("#mList").scrollTop = 0; return; }
+  const mi = e.target.closest("[data-miss]"); if (mi) { mdlg.close(); openSuggest(null); $("#fHas").value = mi.dataset.miss; chipsFor($("#fHas"), $("#cHas")); return; }
+  if (e.target.closest("#mX")) { mdlg.close(); return; }
   const hd = e.target.closest("[data-hd]"); if (hd) { openHD(Number(hd.dataset.hd)); return; }
   const pl = e.target.closest("[data-play]"); if (pl) { play(Number(pl.dataset.play)); return; }
   const jp = e.target.closest("[data-jump]"); if (jp) {
