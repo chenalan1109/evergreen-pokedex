@@ -19,7 +19,6 @@
     </div>
     <nav id="tabs">
       <a href="#time">按時間</a>
-      <a href="#theme">按主題</a>
       <a href="#pokemon">按寶可夢</a>
     </nav>
   </div>
@@ -54,10 +53,10 @@
     <li><b>非官方粉絲整理</b>：本站與任天堂、The Pokémon Company、Game Freak、Creatures、Official髭男dism 及其唱片公司、MADHOUSE 都沒有任何關係。</li>
     <li><b>版權</b>：寶可夢名稱與「エバーグリーン」MV 的版權歸原權利人所有。本站不放 MV 畫面和官方圖，影片一律用 YouTube 官方嵌入播放，請到 <a href="https://www.youtube.com/watch?v=wGbzuPMRGGU" target="_blank" rel="noopener">官方頻道</a>支持。卡片圖案是本站原創設計。</li>
     <li><b>不營利</b>：本站不放廣告、不收費、不販售任何東西，純粹記錄 MV 裡出現了哪些寶可夢。</li>
-    <li><b>下架</b>：如果你是權利人，認為本站有任何內容不妥，請透過下面的聯絡方式告知，收到後會立即下架或修改。</li>
-    <li><b>聯絡方式</b>：<a href="https://github.com/chenalan1109/evergreen-pokedex/issues/new" target="_blank" rel="noopener">在 GitHub 開一則 Issue</a>。</li>
+    <li><b>下架</b>：如果你是權利人，認為本站有任何內容不妥，請按任一場景的「提建議」，在補充說明裡告知，站長收到後會立即下架或修改。</li>
     <li><b>資料</b>：寶可夢名稱與編號來自公開圖鑑資料，出現時間與位置由站長和網友逐格辨識，可能有錯，歡迎按「提建議」更正。</li>
   </ul>
+  <p class="admin-link"><a href="admin.html">管理員後台</a></p>
 </footer>
 
 <dialog id="dlg">
@@ -77,7 +76,7 @@
     </label>
     <div class="chk" id="cNot"></div>
     <label>主題建議（選填）
-      <input id="fTheme" list="dlTheme" maxlength="40" autocomplete="off" placeholder="覺得這幕的主題應該是什麼？">
+      <input id="fTheme" maxlength="40" autocomplete="off" placeholder="覺得這幕的主題應該是什麼？">
     </label>
     <label>補充說明（選填）
       <textarea id="fNote" rows="2" maxlength="300" placeholder="例如：在右下角的海報上"></textarea>
@@ -90,7 +89,7 @@
     </div>
   </form>
 </dialog>
-<datalist id="dl"></datalist><datalist id="dlTheme"></datalist>
+<datalist id="dl"></datalist>
 
 <script src="config.js"></script>
 <script src="common.js"></script>
@@ -126,7 +125,7 @@ function card(s, hit, activeName) {
     <div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="從 ${esc(s.time)} 開始播放">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span>
       <button class="sug" data-sug="${s.id}" type="button">提建議</button></div>
-    <div><span class="theme" data-t="${esc(s.theme)}" role="button" tabindex="0">主題：${esc(s.theme)}</span></div>
+    <div><span class="theme">主題：${esc(s.theme)}</span></div>
     ${tilesOf(list, activeName) || '<span class="note">（沒有可辨識的寶可夢）</span>'}
     ${s.notes && s.notes.length ? `<div class="note">備註：${s.notes.map(esc).join("、")}</div>` : ""}
   </article>`;
@@ -156,19 +155,6 @@ function viewTime() {
   const head = sec != null ? `<p class="hint">${esc(q)} 落在 <b>${esc(DATA.find(s => s.sec === hitSec).time)}</b> 這個場景（同時列出前後場景）</p>` : `<p class="hint">共 ${list.length} 個場景，依時間排列</p>`;
   $("#view").innerHTML = head + (list.length ? `<div class="grid">${list.map(s => card(s, s.sec === hitSec)).join("")}</div>` : `<p class="empty">找不到符合「${esc(q)}」的場景</p>`);
 }
-function themes() { const m = new Map(); DATA.forEach(s => { if (!m.has(s.theme)) m.set(s.theme, []); m.get(s.theme).push(s); }); return m; }
-function viewTheme() {
-  const q = $("#q").value.trim(); const m = themes();
-  const keys = [...m.keys()].filter(k => !q || k.includes(q) || m.get(k).some(s => s.scene.includes(q)));
-  let html = `<div class="plist">${keys.map(k => `<button class="chip${k === pick ? " on" : ""}" data-th="${esc(k)}">${esc(k)}<b>${m.get(k).reduce((a, s) => a + pks(s).filter(p => p.dex).length, 0)}</b></button>`).join("")}</div>`;
-  if (pick && m.has(pick)) {
-    const ss = m.get(pick);
-    html += `<div class="panel"><h2>${esc(pick)}</h2><p class="hint">出現在 ${ss.map(s => esc(s.time)).join("、")}</p></div><div class="grid">${ss.map(s => card(s, true)).join("")}</div>`;
-  } else {
-    html += `<p class="hint">點上面的主題，就會列出那個主題出現的時間和寶可夢。數字是該主題的寶可夢數量。</p><div class="grid">${keys.flatMap(k => m.get(k)).sort((a, b) => a.sec - b.sec).map(s => card(s, false)).join("")}</div>`;
-  }
-  $("#view").innerHTML = html;
-}
 function index() {
   const m = new Map();
   DATA.forEach(s => s.pokemon.forEach(p => {
@@ -196,14 +182,14 @@ function viewPokemon() {
   }
   $("#view").innerHTML = html;
 }
-const PH = { time: "輸入時間（例如 0:13、2:56）或關鍵字", theme: "搜尋主題，例如 御三家、傳說、幽靈", pokemon: "搜尋名字或編號，例如 皮卡丘、25、#0816" };
+const PH = { time: "輸入時間（例如 0:13、2:56）或關鍵字，主題也搜得到", pokemon: "搜尋名字或編號，例如 皮卡丘、25、#0816" };
 function render() {
   document.querySelectorAll("#tabs a").forEach(a => { if (a.hash === "#" + route) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("#q").placeholder = PH[route];
-  ({ time: viewTime, theme: viewTheme, pokemon: viewPokemon })[route]();
+  ({ time: viewTime, pokemon: viewPokemon })[route]();
 }
 function go(r, p) { route = r; pick = p ?? null; $("#q").value = ""; if (location.hash !== "#" + r) location.hash = r; render(); window.scrollTo({ top: 0 }); }
-window.addEventListener("hashchange", () => { const r = location.hash.slice(1); if (["time", "theme", "pokemon"].includes(r) && r !== route) { route = r; pick = null; $("#q").value = ""; render(); } });
+window.addEventListener("hashchange", () => { const r = location.hash.slice(1); if (["time", "pokemon"].includes(r) && r !== route) { route = r; pick = null; $("#q").value = ""; render(); } });
 $("#q").addEventListener("input", () => { if (route !== "time") pick = null; render(); });
 $("#unsure").addEventListener("change", render);
 document.addEventListener("click", e => {
@@ -215,9 +201,7 @@ document.addEventListener("click", e => {
     return; }
   const sg = e.target.closest("[data-sug]"); if (sg) { openSuggest(Number(sg.dataset.sug)); return; }
   const c = e.target.closest("[data-p]"); if (c) { go("pokemon", c.dataset.p); return; }
-  const t = e.target.closest("[data-t],[data-th]"); if (t) { const k = t.dataset.t ?? t.dataset.th; if (route === "theme" && pick === k) { pick = null; render(); } else go("theme", k); }
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".theme")) e.target.click(); });
 
 /* ---------- suggestion form ---------- */
 const dlg = $("#dlg");
@@ -265,7 +249,7 @@ $("#sform").addEventListener("submit", async e => {
   }
 });
 
-const r0 = location.hash.slice(1); if (["time", "theme", "pokemon"].includes(r0)) route = r0;
+const r0 = location.hash.slice(1); if (["time", "pokemon"].includes(r0)) route = r0;
 if (!HAS_DB) $("#suggestTop").title = "建議功能即將開放";
 /* ---------- YouTube player (official embed) ---------- */
 let YTP = null, ytReady = false, pending = null, tick = null;
@@ -324,7 +308,6 @@ $("#cover").addEventListener("click", () => play(0));
 Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   DATA = d.sort((a, b) => a.id - b.id);
   $("#dl").innerHTML = NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("");
-  $("#dlTheme").innerHTML = [...new Set(DATA.map(s => s.theme))].map(t => `<option value="${esc(t)}">`).join("");
   stats(); timeline(); render();
 }).catch(() => { $("#view").innerHTML = '<p class="empty">資料載入失敗，請重新整理頁面。</p>'; });
 </script>

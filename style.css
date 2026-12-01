@@ -196,3 +196,5 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
   .tli.live{background:rgba(229,72,77,.1)}
   .tli.live .tlt{color:#e5484d}.tli.live .tlbar i{background:#e5484d}
 }
+.theme{cursor:default}.theme:hover{border-color:var(--line);color:var(--muted)}
+.admin-link{margin:12px 0 0;text-align:right;font-size:.72rem}.admin-link a{color:var(--muted)}
