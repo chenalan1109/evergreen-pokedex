@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>建議審核後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.login{max-width:420px;margin:40px auto;display:flex;flex-direction:column;gap:10px}
+.login input{font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.sg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sg h3{margin:0;font-size:1rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sg .when{font-size:.78rem;color:var(--muted);font-weight:400}
+.items{display:flex;flex-direction:column;gap:4px}
+.items label{display:flex;gap:8px;align-items:center;font-size:.88rem}
+.tag{font-size:.72rem;border-radius:6px;padding:0 6px;border:1px solid var(--line);color:var(--muted)}
+.tag.add{color:var(--accent);border-color:var(--accent)}
+.tag.del{color:var(--red);border-color:var(--red)}
+.tag.warn{color:var(--warn);border-color:var(--warn)}
+.cur{font-size:.78rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:6px 10px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.list{display:flex;flex-direction:column;gap:12px;padding-bottom:40px}
+.status{font-size:.78rem;font-weight:700}
+.status.accepted{color:var(--accent)}.status.rejected{color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="head">
+      <h1>建議審核後台<small><a href="./">← 回到圖鑑</a></small></h1>
+      <div class="stats" id="who"></div>
+    </div>
+    <nav id="tabs">
+      <a href="#pending" aria-current="page">待審核</a>
+      <a href="#done">已處理</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="main"><p class="empty">載入中…</p></main>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+let sb, SCENES = new Map(), SUGG = [], tab = "pending";
+
+function showLogin(msg) {
+  $("#who").innerHTML = "";
+  $("#main").innerHTML = `<form class="login" id="lf">
+    <h2 style="margin:0">管理員登入</h2>
+    <p class="hint">輸入你的信箱，會寄一封登入連結給你，點連結就會回到這裡。</p>
+    <input type="email" id="em" required placeholder="you@example.com" autocomplete="email">
+    <button class="btn" type="submit">寄登入連結</button>
+    <p class="msg" id="lm">${esc(msg || "")}</p></form>`;
+  $("#lf").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("#lm").textContent = "寄送中…";
+    const { error } = await sb.auth.signInWithOtp({ email: $("#em").value.trim(), options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+    $("#lm").textContent = error ? "寄送失敗：" + error.message : "已寄出，去信箱點連結吧。";
+  });
+}
+
+async function loadAll() {
+  const [{ data: sc, error: e1 }, { data: sg, error: e2 }] = await Promise.all([
+    sb.from("scenes").select("sec,data"),
+    sb.from("suggestions").select("*").order("created_at", { ascending: false }).limit(500)
+  ]);
+  if (e1 || e2) throw (e1 || e2);
+  SCENES = new Map(sc.map(r => [r.sec, r.data]));
+  SUGG = sg;
+}
+
+// What would this suggestion change in the scene?
+function plan(s) {
+  const scene = SCENES.get(s.sec);
+  const cur = scene ? scene.pokemon : [];
+  const items = [];
+  (s.has || []).forEach(n => {
+    const f = lookup(n);
+    if (f && cur.some(p => p.dex === f.dex)) items.push({ kind: "dup", label: `${no(f.dex)} ${f.name}`, note: "已經在清單裡", on: false });
+    else if (f) items.push({ kind: "add", label: `${no(f.dex)} ${f.name}`, sp: f, on: true });
+    else items.push({ kind: "addunk", label: n, note: "名字對不到圖鑑，會加進「未辨識」", on: false, raw: n });
+  });
+  (s.not_has || []).forEach(n => {
+    const f = lookup(n);
+    const hit = cur.find(p => (f && p.dex === f.dex) || p.name === n);
+    if (hit) items.push({ kind: "del", label: hit.dex ? `${no(hit.dex)} ${hit.name}` : hit.name, target: hit, on: true });
+    else items.push({ kind: "miss", label: f ? `${no(f.dex)} ${f.name}` : n, note: "清單裡本來就沒有", on: false });
+  });
+  return { scene, items };
+}
+
+function render() {
+  document.querySelectorAll("#tabs a").forEach(a => a.hash === "#" + tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const list = SUGG.filter(s => tab === "pending" ? s.status === "pending" : s.status !== "pending");
+  if (!list.length) { $("#main").innerHTML = `<p class="empty">${tab === "pending" ? "目前沒有待審核的建議 🎉" : "還沒有處理過的建議"}</p>`; return; }
+  $("#main").innerHTML = `<p class="hint" style="margin-top:16px">共 ${list.length} 筆。勾選要採納的項目再按「採納勾選的」，沒勾的會忽略。</p><div class="list">` + list.map(s => {
+    const { scene, items } = plan(s);
+    const when = new Date(s.created_at).toLocaleString("zh-TW", { hour12: false });
+    const head = `<h3><a class="time" href="https://www.youtube.com/watch?v=wGbzuPMRGGU&t=${s.sec}s" target="_blank" rel="noopener">${esc(s.time || s.sec + "s")}</a>${esc(scene ? scene.scene : "（找不到場景）")}<span class="when">${esc(when)}</span>${s.status !== "pending" ? `<span class="status ${s.status}">${s.status === "accepted" ? "已採納" : "不採納"}</span>` : ""}</h3>`;
+    const cur = scene ? `<div class="cur">目前：${scene.pokemon.map(p => esc(p.name)).join("、") || "（無）"}</div>` : "";
+    const tagTxt = { add: ["add", "新增"], addunk: ["warn", "新增？"], dup: ["", "重複"], del: ["del", "刪除"], miss: ["", "略過"] };
+    const its = `<div class="items">${items.map((it, i) => `<label><input type="checkbox" data-i="${i}" ${it.on ? "checked" : ""} ${s.status !== "pending" || it.kind === "dup" || it.kind === "miss" ? "disabled" : ""}><span class="tag ${tagTxt[it.kind][0]}">${tagTxt[it.kind][1]}</span>${esc(it.label)}${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</label>`).join("")}</div>`;
+    const note = s.note ? `<div class="note">補充：${esc(s.note)}</div>` : "";
+    const acts = s.status === "pending" ? `<div class="row2"><label class="toggle"><input type="checkbox" class="unsure"> 新增的先標「待確認」</label><span style="flex:1"></span><button class="btn no" data-act="reject">不採納</button><button class="btn" data-act="accept">採納勾選的</button></div>`
+      : `<div class="row2"><span style="flex:1"></span><button class="btn ghost" data-act="reopen">改回待審核</button></div>`;
+    return `<article class="sg" data-id="${s.id}">${head}${cur}${its}${note}${acts}</article>`;
+  }).join("") + "</div>";
+}
+
+async function decide(id, act, card) {
+  const s = SUGG.find(x => x.id === id); if (!s) return;
+  card.querySelectorAll("button").forEach(b => b.disabled = true);
+  try {
+    if (act === "accept") {
+      await loadAll(); // use the latest scene before editing
+      const fresh = SUGG.find(x => x.id === id);
+      const { scene, items } = plan(fresh);
+      if (!scene) throw new Error("找不到這個場景");
+      const chosen = [...card.querySelectorAll(".items input:checked")].map(c => items[Number(c.dataset.i)]).filter(Boolean);
+      const unsure = card.querySelector(".unsure").checked;
+      let list = scene.pokemon.filter(p => !chosen.some(it => it.kind === "del" && it.target.name === p.name && it.target.dex === p.dex));
+      chosen.forEach(it => {
+        if (it.kind === "add") list.push({ dex: it.sp.dex, name: it.sp.name, gen: it.sp.gen, en: it.sp.en, uncertain: unsure, where: "" });
+        if (it.kind === "addunk") list.push({ dex: null, name: it.raw, gen: null, en: "", uncertain: true, where: "" });
+      });
+      list.sort((a, b) => (a.dex ?? 99999) - (b.dex ?? 99999));
+      const data = { ...scene, pokemon: list };
+      const { error } = await sb.from("scenes").update({ data, updated_at: new Date().toISOString() }).eq("sec", fresh.sec);
+      if (error) throw error;
+    }
+    const status = act === "accept" ? "accepted" : act === "reject" ? "rejected" : "pending";
+    const { error } = await sb.from("suggestions").update({ status, decided_at: status === "pending" ? null : new Date().toISOString() }).eq("id", id);
+    if (error) throw error;
+    await loadAll(); render();
+  } catch (e) {
+    alert("失敗了：" + (e.message || e));
+    card.querySelectorAll("button").forEach(b => b.disabled = false);
+  }
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const card = b.closest(".sg"); decide(Number(card.dataset.id), b.dataset.act, card);
+});
+window.addEventListener("hashchange", () => { tab = location.hash === "#done" ? "done" : "pending"; render(); });
+
+async function boot() {
+  if (!HAS_DB || !window.supabase) { $("#main").innerHTML = '<p class="empty">還沒設定資料庫（config.js），後台暫時不能用。</p>'; return; }
+  sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  await loadNames();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { showLogin(); return; }
+  const { data: me } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
+  $("#who").innerHTML = `<span>${esc(session.user.email)}</span><button class="sug" id="out" type="button">登出</button>`;
+  $("#out").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+  if (!me) { $("#main").innerHTML = `<p class="empty">你已登入，但還不是管理員。請把這個帳號加進 admins 名單。<br><small>使用者 ID：${esc(session.user.id)}</small></p>`; return; }
+  tab = location.hash === "#done" ? "done" : "pending";
+  try { await loadAll(); render(); } catch (e) { $("#main").innerHTML = `<p class="empty">讀取失敗：${esc(e.message || e)}</p>`; }
+}
+boot();
+</script>
+</body>
+</html>
