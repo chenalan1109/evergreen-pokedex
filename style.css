@@ -1,4 +1,4 @@
-/* Layout: sticky header with three query tabs; scene cards in an auto-fill grid. Pokémon are shown as number tiles colored by generation (no official artwork). */
+/* Layout: sticky header with two query tabs; scene cards in an auto-fill grid. Pokémon cards show the in-game pixel sprite, dex number and name. */
 :root{
   --bg:#f3f6f4; --surface:#ffffff; --ink:#18231f; --muted:#5c6b65; --line:#d8e2dd;
   --accent:#0f8a5f; --accent-soft:#dff3ea; --warn:#b76e00; --warn-soft:#fff3dc; --red:#c8372f;
@@ -50,17 +50,6 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent)}
 .sug:hover{border-color:var(--accent);color:var(--accent)}
 .theme{font-size:.8rem;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 10px;cursor:pointer}
 .theme:hover{border-color:var(--accent);color:var(--accent)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
-.tile{--gc:var(--muted);font:inherit;display:flex;flex-direction:column;align-items:center;padding:6px 4px 6px;border-radius:10px;border:1px solid var(--line);border-top:4px solid var(--gc);background:var(--bg);color:var(--ink);cursor:pointer;min-width:0;text-align:center;position:relative}
-.tile:hover{border-color:var(--gc)}
-.g1{--gc:var(--g1)}.g2{--gc:var(--g2)}.g3{--gc:var(--g3)}.g4{--gc:var(--g4)}.g5{--gc:var(--g5)}.g6{--gc:var(--g6)}.g7{--gc:var(--g7)}.g8{--gc:var(--g8)}.g9{--gc:var(--g9)}
-.tile .no{font-family:var(--f-num);font-size:1rem;font-weight:700;color:var(--gc);font-variant-numeric:tabular-nums;line-height:1.3}
-.tile .nm{font-size:.84rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
-.tile .w{font-size:.7rem;color:var(--muted);line-height:1.2}
-.tile .ct{position:absolute;top:2px;right:6px;font-family:var(--f-num);font-size:.72rem;font-weight:700;color:var(--muted)}
-.tile.q{border-style:dashed;border-top-style:solid;background:var(--warn-soft)}
-.tile.q .nm::after{content:"?";color:var(--warn);margin-left:1px}
-.tile.on{box-shadow:0 0 0 2px var(--accent)}
 .tile-mini{font-size:.78rem;padding:1px 8px;border-radius:6px;border:1px solid var(--line);border-top:3px solid var(--accent);background:var(--bg)}
 .tile-mini.q{border-style:dashed;border-top-style:solid;border-top-color:var(--warn);background:var(--warn-soft)}
 .unk{display:flex;flex-wrap:wrap;gap:6px;font-size:.8rem;color:var(--muted)}
@@ -79,7 +68,7 @@ nav a[aria-current="page"]{color:var(--accent);border-color:var(--accent)}
 .big{display:flex;gap:14px;align-items:center;margin-bottom:8px}
 .bigno{font-family:var(--f-num);font-weight:700;font-size:1.6rem;color:var(--gc);border:2px solid var(--gc);border-radius:12px;padding:10px 12px;font-variant-numeric:tabular-nums}
 .rows{display:flex;flex-direction:column}
-.row{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;padding-block:10px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding-block:10px;border-top:1px solid var(--line)}
 .rt{min-width:0}
 .empty{padding:32px;text-align:center;color:var(--muted)}
 footer{padding-block:8px 40px;font-size:.78rem;color:var(--muted)}
@@ -112,7 +101,7 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
 .nowbar{display:flex;gap:8px;align-items:center;margin:10px 2px 16px;font-size:.88rem;font-weight:700;min-height:1.6em}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
 .dot.live{background:#e5484d;box-shadow:0 0 0 4px rgba(229,72,77,.2)}
-.time.play{font:inherit;font-family:var(--f-num);font-weight:700;font-size:1rem;color:var(--surface);background:var(--accent);border:0;border-radius:999px;padding:3px 12px 3px 10px;cursor:pointer;font-variant-numeric:tabular-nums}
+.time.play{font:inherit;white-space:nowrap;font-family:var(--f-num);font-weight:700;font-size:1rem;color:var(--surface);background:var(--accent);border:0;border-radius:999px;padding:3px 12px 3px 10px;cursor:pointer;font-variant-numeric:tabular-nums}
 .time.play:hover{filter:brightness(1.08);text-decoration:none}
 .scene.live{border-color:#e5484d;box-shadow:0 0 0 2px rgba(229,72,77,.25)}
 .scene.live .time.play{background:#e5484d}
@@ -122,61 +111,10 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
   .layout .grid{grid-template-columns:1fr}
 }
 @media (min-width:960px) and (max-height:700px){.stage{top:120px}}
-/* ---------- pixel cards (original design, no Pokémon artwork) ---------- */
-:root{--paper:#fffdf6;--frame:#18231f;--dash:#d8d2bf;--f-pix:"Press Start 2P",ui-monospace,monospace;
-  --l1:#f7c9c7;--l2:#f3e3a6;--l3:#bfe6d5;--l4:#cfd6fb;--l5:#d6d6d6;--l6:#bfe2f6;--l7:#fbd7bd;--l8:#e5cdf4;--l9:#f6cbdf}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#1d2622;--frame:#000;--dash:#34423c;
-  --l1:#4a2422;--l2:#463b17;--l3:#173d2e;--l4:#252c55;--l5:#333;--l6:#163a52;--l7:#4d2e17;--l8:#3a2150;--l9:#4a1e33}}
-:root[data-theme="dark"]{--paper:#1d2622;--frame:#000;--dash:#34423c;
-  --l1:#4a2422;--l2:#463b17;--l3:#173d2e;--l4:#252c55;--l5:#333;--l6:#163a52;--l7:#4d2e17;--l8:#3a2150;--l9:#4a1e33}
-.g1{--gl:var(--l1)}.g2{--gl:var(--l2)}.g3{--gl:var(--l3)}.g4{--gl:var(--l4)}.g5{--gl:var(--l5)}.g6{--gl:var(--l6)}.g7{--gl:var(--l7)}.g8{--gl:var(--l8)}.g9{--gl:var(--l9)}
-.tiles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px 12px;padding:4px}
-.tile{--gl:var(--line);align-items:stretch;text-align:left;padding:0 10px 8px;margin:4px;border:0;border-radius:0;background:var(--paper);
-  box-shadow:0 -3px 0 0 var(--frame),0 3px 0 0 var(--frame),-3px 0 0 0 var(--frame),3px 0 0 0 var(--frame),4px 6px 0 0 rgba(0,0,0,.14)}
-@media (prefers-reduced-motion:no-preference){.tile{transition:transform .12s steps(2)}.tile:hover{transform:translateY(-3px)}}
-.tile:hover{border:0}
-.tile .band{display:flex;align-items:center;gap:6px;margin:0 -10px 6px;padding:5px 7px;background-color:var(--gc);
-  background-image:linear-gradient(45deg,rgba(255,255,255,.2) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.2) 75%,transparent 75%);background-size:8px 8px}
-.tile .gn{font-family:var(--f-pix);font-size:7px;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.35);letter-spacing:1px;flex:1}
-.tile .qm{font-family:var(--f-pix);font-size:9px;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.35)}
-.gem{width:20px;height:20px;display:block;flex:none}
-.gem .a{fill:#fff}.gem .b{fill:var(--gl)}.gem .c{fill:var(--gc)}
-.tile .no{font-family:var(--f-pix);font-size:15px;font-weight:400;line-height:1.1;color:var(--gc);text-shadow:2px 2px 0 var(--gl);letter-spacing:-1px;margin:2px 0 6px}
-.tile .no small{font-size:8px;color:var(--muted);text-shadow:none;margin-right:2px;letter-spacing:0}
-.tile .nm{font-size:1rem;font-weight:900;line-height:1.25}
-.tile .en{font-family:var(--f-pix);font-size:6px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:2px dashed var(--dash);margin-top:6px;padding-top:5px}
-.tile .w{font-size:.72rem;color:var(--muted);line-height:1.25}
-.tile .ct{position:static;font-family:var(--f-pix);font-size:8px;font-weight:400;color:var(--ink);background:var(--gl);padding:3px 4px;flex:none}
-.tile.q{background:var(--warn-soft);border:0}
-.tile.q .nm::after{content:none}
-.tile.on{box-shadow:0 -3px 0 0 var(--accent),0 3px 0 0 var(--accent),-3px 0 0 0 var(--accent),3px 0 0 0 var(--accent),0 0 0 6px var(--accent-soft)}
-.tile-mini{border-radius:0}
 .notice{border-top:1px solid var(--line);margin-top:8px;padding-top:16px}
 .notice h2{font-size:.9rem;margin:0 0 6px;color:var(--ink)}
 .notice ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .notice b{color:var(--ink)}
-/* ---------- match card-demo.html exactly ---------- */
-.tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;padding:6px 6px 10px}
-.tile{padding:12px 12px 10px;margin:0;
-  box-shadow:0 -4px 0 0 var(--frame),0 4px 0 0 var(--frame),-4px 0 0 0 var(--frame),4px 0 0 0 var(--frame),0 8px 0 0 rgba(0,0,0,.15),4px 4px 0 0 rgba(0,0,0,.15)}
-@media (prefers-reduced-motion:no-preference){.tile:hover{transform:translateY(-4px)}}
-.tile .band{margin:-12px -12px 8px;padding:6px 8px;justify-content:space-between}
-.tile .gn{font-size:8px;flex:none}
-.tile .qm{font-size:10px;margin-left:auto;margin-right:6px}
-.gem{width:24px;height:24px}
-.tile .no{font-size:20px;line-height:1;margin:6px 0 10px}
-.tile .no small{font-size:10px}
-.tile .nm{font-family:"DotGothic16","Noto Sans TC",sans-serif;font-weight:400;font-size:19px;line-height:1.2}
-.tile .en{font-size:7px;letter-spacing:.5px;margin:5px 0 9px}
-.tile .foot{margin-top:0;padding-top:7px;font-family:"DotGothic16","Noto Sans TC",sans-serif}
-.tile .w{font-size:12px}
-.tile .ct{font-size:9px;padding:3px 5px}
-.tile.q{background:#fff6dc}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tile.q{background:var(--warn-soft)}}
-:root[data-theme="dark"] .tile.q{background:var(--warn-soft)}
-.tile.on{box-shadow:0 -4px 0 0 var(--accent),0 4px 0 0 var(--accent),-4px 0 0 0 var(--accent),4px 0 0 0 var(--accent),0 0 0 8px var(--accent-soft)}
-@media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
 /* ---------- scene timeline under the player (desktop fills the left column) ---------- */
 .tl{display:none}
 @media (min-width:960px){
@@ -200,24 +138,23 @@ dialog input,dialog select,dialog textarea{font:inherit;font-weight:400;padding:
 .admin-link{margin:12px 0 0;text-align:right;font-size:.72rem}.admin-link a{color:var(--muted)}
 .foot-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
 .admin-link{margin:0;font-size:.72rem;color:var(--muted)}
-/* ---------- phones: three cards per row ---------- */
+/* ---------- Pokémon cards: pixel sprite, dex number, name, where ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.tile{font:inherit;display:flex;flex-direction:column;align-items:center;padding:8px 6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-width:0;text-align:center;position:relative}
+.tile:hover{border-color:var(--accent)}
+.tile .spr{display:block;width:64px;height:64px;object-fit:contain;image-rendering:pixelated;margin-bottom:2px}
+.tile .no{font-family:var(--f-num);font-size:.8rem;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.3}
+.tile .nm{font-size:.95rem;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
+.tile .w{font-size:.75rem;color:var(--muted);line-height:1.3;margin-top:2px;overflow-wrap:anywhere}
+.tile .ct{position:absolute;top:5px;right:8px;font-family:var(--f-num);font-size:.75rem;font-weight:700;color:var(--accent)}
+.tile.q{border:1px dashed var(--warn);background:var(--warn-soft)}
+.tile.q .nm::after{content:"?";color:var(--warn);margin-left:2px}
+.tile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.spr-big{width:96px;height:96px;flex:none;object-fit:contain;image-rendering:pixelated}
 @media (max-width:520px){
-  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px;padding:4px 3px 8px}
-  .tile{padding:7px 6px 6px;box-shadow:0 -3px 0 0 var(--frame),0 3px 0 0 var(--frame),-3px 0 0 0 var(--frame),3px 0 0 0 var(--frame),3px 5px 0 0 rgba(0,0,0,.15)}
-  .tile .band{margin:-7px -6px 5px;padding:4px 5px}
-  .tile .gn{font-size:6px;letter-spacing:0}
-  .tile .qm{font-size:7px;margin-right:3px}
-  .gem{width:15px;height:15px}
-  .tile .no{font-size:12px;margin:3px 0 5px;text-shadow:1px 1px 0 var(--gl)}
-  .tile .no small{font-size:6px}
-  .tile .nm{font-size:13px}
-  .tile .en{display:none}
-  .tile .foot{padding-top:4px;margin-top:4px}
-  .tile .w{font-size:10px}
-  .tile .ct{font-size:7px;padding:2px 3px}
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tile{padding:6px 4px 8px}
+  .tile .spr{width:56px;height:56px}
+  .tile .nm{font-size:.85rem}
   .scene{padding:10px 10px 12px}
 }
-
-/* ---------- pixel sprites ---------- */
-.tile .spr{display:block;width:72px;height:72px;margin:-4px auto -6px;object-fit:contain;image-rendering:pixelated}
-.spr-big{width:96px;height:96px;flex:none;object-fit:contain;image-rendering:pixelated}

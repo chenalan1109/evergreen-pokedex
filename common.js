@@ -6,7 +6,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const no = d => "#" + String(d).padStart(4, "0");
 // Pixel sprite by National Dex number (PokeAPI's sprite mirror on GitHub, covers #1–#1025)
 const SPRITE = d => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${d}.png`;
-const spriteImg = (d, cls = "spr") => d ? `<img class="${cls}" src="${SPRITE(d)}" alt="" loading="lazy" decoding="async" width="96" height="96" onerror="this.remove()">` : "";
+const spriteImg = (d, cls = "spr") => d ? `<img class="${cls}" src="${SPRITE(d)}" alt="" loading="lazy" decoding="async" width="96" height="96" onerror="this.style.visibility='hidden'">` : "";
 const GEN = ["", "第 1 代・關都", "第 2 代・城都", "第 3 代・豐緣", "第 4 代・神奧", "第 5 代・合眾", "第 6 代・卡洛斯", "第 7 代・阿羅拉", "第 8 代・伽勒爾", "第 9 代・帕底亞"];
 
 function rest(path, opts = {}) {

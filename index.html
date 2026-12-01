@@ -126,15 +126,10 @@ function toSec(str) {
   if (/^\d+$/.test(str) && route === "time") return Number(str);
   return null;
 }
-// Original pixel "gem" badge (8x8); a=white, b=light tint, c=generation color
-const GEM_SVG = (() => { const M = ["..aaaa..", ".abbbba.", "abbbbcca", "abbbccca", "acccccca", ".acccca.", "..acca..", "...aa..."]; let r = ""; M.forEach((row, y) => [...row].forEach((v, x) => { if (v !== ".") r += `<rect class="${v}" x="${x}" y="${y}" width="1" height="1"/>`; })); return `<svg class="gem" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; })();
 function tile(p, active, count) {
-  return `<button class="tile g${p.gen || 0}${p.uncertain ? " q" : ""}${active ? " on" : ""}" data-p="${esc(p.name)}" title="${esc(p.en || "")}">
-    <span class="band"><span class="gn">GEN ${p.gen || "?"}</span>${p.uncertain ? '<span class="qm">?</span>' : ""}${GEM_SVG}</span>
-    ${spriteImg(p.dex)}
-    <span class="no"><small>No.</small>${String(p.dex).padStart(4, "0")}</span>
-    <span class="nm">${esc(p.name)}</span><span class="en">${esc(p.en || "")}</span>
-    ${p.where || count ? `<span class="foot"><span class="w">${esc(p.where || "")}</span>${count ? `<span class="ct">×${count}</span>` : ""}</span>` : ""}</button>`;
+  return `<button class="tile${p.uncertain ? " q" : ""}${active ? " on" : ""}" data-p="${esc(p.name)}" title="${esc(p.en || "")}" type="button">
+    ${count ? `<span class="ct">×${count}</span>` : ""}${spriteImg(p.dex)}
+    <span class="no">${no(p.dex)}</span><span class="nm">${esc(p.name)}</span>${p.where ? `<span class="w">${esc(p.where)}</span>` : ""}</button>`;
 }
 function tilesOf(list, activeName) {
   const known = list.filter(p => p.dex), unk = list.filter(p => !p.dex);
@@ -192,10 +187,10 @@ function viewPokemon() {
   const sel = pick && idx.find(e => e.name === pick);
   let html = "";
   if (sel) {
-    html += `<div class="panel"><div class="big">${spriteImg(sel.dex, "spr-big")}<span class="bigno g${sel.gen}">${no(sel.dex)}</span><div><div class="count">${GEN[sel.gen]}・${esc(sel.en)}</div><h2>${esc(sel.name)}</h2><p class="hint" style="margin:0">出現 ${sel.hits.length} 次${sel.sure ? "" : "（全部都是待確認）"}</p></div></div><div class="rows">` +
+    html += `<div class="panel"><div class="big">${spriteImg(sel.dex, "spr-big")}<div><div class="count">${no(sel.dex)}・${GEN[sel.gen] || ""}・${esc(sel.en)}</div><h2>${esc(sel.name)}</h2><p class="hint" style="margin:0">出現 ${sel.hits.length} 次${sel.sure ? "" : "（全部都是待確認）"}</p></div></div><div class="rows">` +
       sel.hits.map(({ s, p }) => `<div class="row"><button class="time play" data-play="${s.sec}" type="button">▶ ${esc(s.time)}</button><div class="rt"><b>${esc(s.scene)}</b>${p.where ? `・${esc(p.where)}` : ""}${p.uncertain ? ' <span class="tile-mini q">待確認</span>' : ""}<div class="note">主題：${esc(s.theme)}</div></div></div>`).join("") + `</div></div>`;
   } else {
-    html += `<p class="hint">依全國圖鑑編號排列，共 ${list.length} 種。右上角數字是出現次數，點一下會列出出現的時間。</p>`;
+    html += `<p class="hint">依全國圖鑑編號排列，共 ${list.length} 種。右上角 ×數字 是出現次數，點一下會列出出現的時間。</p>`;
   }
   if (!list.length) html += `<p class="empty">找不到「${esc(q)}」</p>`;
   for (let g = 1; g <= 9; g++) {
@@ -300,11 +295,12 @@ if (!HAS_DB) $("#suggestTop").title = "建議功能即將開放";
 /* ---------- YouTube player (official embed) ---------- */
 let YTP = null, ytReady = false, pending = null, tick = null, holdAt = null;
 window.onYouTubeIframeAPIReady = () => {
+  if (fellBack || !document.getElementById("yt")) return; // already switched to the plain embed
   YTP = new window.YT.Player("yt", {
     host: "https://www.youtube-nocookie.com", videoId: "wGbzuPMRGGU",
     playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
     events: {
-      onReady: () => { ytReady = true; if (pending === -1) { pending = null; YTP.playVideo(); } else if (pending != null) { const t = pending; pending = null; play(t); } },
+      onReady: () => { if (fellBack) return; ytReady = true; if (pending === -1) { pending = null; YTP.playVideo(); } else if (pending != null) { const t = pending; pending = null; play(t); } },
       onStateChange: ev => {
         let on = ev.data === window.YT.PlayerState.PLAYING;
         // Jumped from a ▶ button: freeze on that exact second
@@ -321,20 +317,27 @@ function loadYT() {
 }
 const fmt = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 function sceneAt(t) { let cur = null; for (const s of DATA) { if (s.sec <= t + 0.5) cur = s; else break; } return cur; }
+// If the YouTube API is blocked or slow, fall back to a plain embed that starts at the requested second
+let fellBack = false;
+function plainEmbed(start, auto) {
+  const box = $(".screen"), old = box.querySelector("iframe,#yt");
+  const f = document.createElement("iframe");
+  f.src = `https://www.youtube-nocookie.com/embed/wGbzuPMRGGU?start=${Math.max(0, start)}&rel=0&playsinline=1${auto ? "&autoplay=1" : ""}`;
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.title = "エバーグリーン MV";
+  if (old) old.replaceWith(f); else box.prepend(f);
+}
+function armFallback() {
+  if (fellBack) { const t = pending; pending = null; plainEmbed(t ?? 0, true); return; }
+  clearTimeout(window._ytFallback);
+  window._ytFallback = setTimeout(() => {
+    if (ytReady) return;
+    fellBack = true; const t = pending; pending = null; plainEmbed(t ?? 0, true);
+  }, 5000);
+}
 function play(sec) {
   $("#cover").hidden = true;
   if (!ytReady) {
-    pending = sec; loadYT();
-    // If the YouTube API is blocked or slow, fall back to a plain embed that starts at this second
-    clearTimeout(window._ytFallback);
-    window._ytFallback = setTimeout(() => {
-      if (ytReady) return;
-      const box = $(".screen"), old = box.querySelector("iframe,#yt");
-      const f = document.createElement("iframe");
-      f.src = `https://www.youtube-nocookie.com/embed/wGbzuPMRGGU?start=${pending ?? sec}&rel=0&playsinline=1`;
-      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.title = "エバーグリーン MV";
-      if (old) old.replaceWith(f); else box.prepend(f);
-    }, 5000);
+    pending = sec; loadYT(); armFallback();
   }
   else { holdAt = sec; YTP.seekTo(sec, true); YTP.playVideo(); }
   if (matchMedia("(max-width: 959px)").matches) $("#stage").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -351,7 +354,7 @@ function follow(paused) {
   if (s) document.querySelectorAll(`.scene[data-sec="${s.sec}"],.tli[data-sec="${s.sec}"]`).forEach(el => el.classList.add("live"));
   const li = document.querySelector(".tli.live"); if (li) li.scrollIntoView({ block: "nearest" });
 }
-$("#cover").addEventListener("click", () => { $("#cover").hidden = true; if (ytReady) YTP.playVideo(); else { pending = -1; loadYT(); } });
+$("#cover").addEventListener("click", () => { $("#cover").hidden = true; if (ytReady) YTP.playVideo(); else { pending = -1; loadYT(); armFallback(); } });
 
 Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   DATA = d.sort((a, b) => a.id - b.id);
