@@ -24,7 +24,12 @@
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap layout">
+  <aside class="stage" id="stage">
+    <div class="screen"><div id="yt"></div><button class="cover" id="cover" type="button" aria-label="播放 MV"><span class="bigplay">▶</span><span>播放 MV</span></button></div>
+    <div class="nowbar"><span class="dot" id="dot"></span><span id="np">點任一場景的 ▶，從那一秒開始播</span></div>
+  </aside>
+  <div class="content">
   <div class="bar">
     <input type="search" id="q" autocomplete="off">
     <label class="toggle"><input type="checkbox" id="unsure" checked> 顯示待確認</label>
@@ -32,9 +37,10 @@
   </div>
   <div class="legend">
     <span class="tile-mini">確定</span><span class="tile-mini q">待確認 ?</span>
-    <span>點時間會開 YouTube 該秒；點寶可夢會列出牠出現的所有時間</span>
+    <span>點 ▶ 會在左邊（手機在上面）的播放器從那一秒開始播；點寶可夢會列出牠出現的所有時間</span>
   </div>
   <div id="view"><p class="empty">載入資料中…</p></div>
+  </div>
 </main>
 
 <footer class="wrap">
@@ -96,8 +102,8 @@ function tilesOf(list, activeName) {
 }
 function card(s, hit, activeName) {
   const list = pks(s);
-  return `<article class="scene${hit ? " hit" : ""}" id="s${s.sec}">
-    <div class="meta"><a class="time" href="${YT}${s.sec}s" target="_blank" rel="noopener">${esc(s.time)}</a>
+  return `<article class="scene${hit ? " hit" : ""}${s.sec === lastLive ? " live" : ""}" id="s${s.id}" data-sec="${s.sec}">
+    <div class="meta"><button class="time play" data-play="${s.sec}" type="button" aria-label="從 ${esc(s.time)} 開始播放">▶ ${esc(s.time)}</button>
       <span class="sname">${esc(s.scene)}</span><span class="count">${list.filter(p => p.dex).length} 隻</span>
       <button class="sug" data-sug="${s.id}" type="button">提建議</button></div>
     <div><span class="theme" data-t="${esc(s.theme)}" role="button" tabindex="0">主題：${esc(s.theme)}</span></div>
@@ -151,7 +157,7 @@ function viewPokemon() {
   let html = "";
   if (sel) {
     html += `<div class="panel"><div class="big"><span class="bigno g${sel.gen}">${no(sel.dex)}</span><div><div class="count">${GEN[sel.gen]}・${esc(sel.en)}</div><h2>${esc(sel.name)}</h2><p class="hint" style="margin:0">出現 ${sel.hits.length} 次${sel.sure ? "" : "（全部都是待確認）"}</p></div></div><div class="rows">` +
-      sel.hits.map(({ s, p }) => `<div class="row"><a class="time" href="${YT}${s.sec}s" target="_blank" rel="noopener">${esc(s.time)}</a><div class="rt"><b>${esc(s.scene)}</b>${p.where ? `・${esc(p.where)}` : ""}${p.uncertain ? ' <span class="tile-mini q">待確認</span>' : ""}<div class="note">主題：${esc(s.theme)}</div></div></div>`).join("") + `</div></div>`;
+      sel.hits.map(({ s, p }) => `<div class="row"><button class="time play" data-play="${s.sec}" type="button">▶ ${esc(s.time)}</button><div class="rt"><b>${esc(s.scene)}</b>${p.where ? `・${esc(p.where)}` : ""}${p.uncertain ? ' <span class="tile-mini q">待確認</span>' : ""}<div class="note">主題：${esc(s.theme)}</div></div></div>`).join("") + `</div></div>`;
   } else {
     html += `<p class="hint">依全國圖鑑編號排列，共 ${list.length} 種。右上角數字是出現次數，點一下會列出出現的時間。</p>`;
   }
@@ -173,6 +179,7 @@ window.addEventListener("hashchange", () => { const r = location.hash.slice(1); 
 $("#q").addEventListener("input", () => { if (route !== "time") pick = null; render(); });
 $("#unsure").addEventListener("change", render);
 document.addEventListener("click", e => {
+  const pl = e.target.closest("[data-play]"); if (pl) { play(Number(pl.dataset.play)); return; }
   const sg = e.target.closest("[data-sug]"); if (sg) { openSuggest(Number(sg.dataset.sug)); return; }
   const c = e.target.closest("[data-p]"); if (c) { go("pokemon", c.dataset.p); return; }
   const t = e.target.closest("[data-t],[data-th]"); if (t) { const k = t.dataset.t ?? t.dataset.th; if (route === "theme" && pick === k) { pick = null; render(); } else go("theme", k); }
@@ -225,6 +232,47 @@ $("#sform").addEventListener("submit", async e => {
 
 const r0 = location.hash.slice(1); if (["time", "theme", "pokemon"].includes(r0)) route = r0;
 if (!HAS_DB) $("#suggestTop").title = "建議功能即將開放";
+/* ---------- YouTube player (official embed) ---------- */
+let YTP = null, ytReady = false, pending = null, tick = null;
+window.onYouTubeIframeAPIReady = () => {
+  YTP = new YT.Player("yt", {
+    host: "https://www.youtube-nocookie.com", videoId: "wGbzuPMRGGU",
+    playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+    events: {
+      onReady: () => { ytReady = true; if (pending != null) { const t = pending; pending = null; play(t); } },
+      onStateChange: ev => {
+        const on = ev.data === YT.PlayerState.PLAYING;
+        $("#dot").classList.toggle("live", on);
+        clearInterval(tick); if (on) { $("#cover").hidden = true; tick = setInterval(follow, 1000); follow(); }
+      }
+    }
+  });
+};
+function loadYT() {
+  if (window.YT && window.YT.Player) return;
+  const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc);
+}
+const fmt = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+function sceneAt(t) { let cur = null; for (const s of DATA) { if (s.sec <= t + 0.5) cur = s; else break; } return cur; }
+function play(sec) {
+  $("#cover").hidden = true;
+  if (!ytReady) { pending = sec; loadYT(); }
+  else { YTP.seekTo(sec, true); YTP.playVideo(); }
+  if (matchMedia("(max-width: 959px)").matches) $("#stage").scrollIntoView({ behavior: "smooth", block: "start" });
+  const s = sceneAt(sec); if (s) $("#np").textContent = `${s.time}　${s.scene}`;
+}
+let lastLive = null;
+function follow() {
+  if (!YTP || !YTP.getCurrentTime) return;
+  const t = YTP.getCurrentTime(), s = sceneAt(t);
+  const key = s ? s.sec : null;
+  $("#np").textContent = s ? `${fmt(t)}　正在播：${s.scene}（${s.pokemon.filter(p => p.dex).length} 隻）` : fmt(t);
+  if (key === lastLive) return; lastLive = key;
+  document.querySelectorAll(".scene.live").forEach(el => el.classList.remove("live"));
+  if (s) document.querySelectorAll(`.scene[data-sec="${s.sec}"]`).forEach(el => el.classList.add("live"));
+}
+$("#cover").addEventListener("click", () => play(0));
+
 Promise.all([loadScenes(), loadNames()]).then(([d]) => {
   DATA = d.sort((a, b) => a.id - b.id);
   $("#dl").innerHTML = NAMES.map(([, n]) => `<option value="${esc(n)}">`).join("");
