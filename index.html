@@ -8,7 +8,7 @@
 <meta name="description" content="Official髭男dism「エバーグリーン」MV 裡出現的寶可夢，按時間、主題、寶可夢查詢。非官方粉絲整理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&family=DotGothic16&display=swap">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header>
@@ -104,6 +104,19 @@
 </dialog>
 <datalist id="dl"></datalist>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="editbar" id="editbar" hidden><span class="eb-tip">✎ 編輯模式・每個修改都會自動儲存</span><button class="btn ghost" id="ebNew" type="button">＋ 新增場景</button><button class="btn" id="ebDone" type="button">✓ 完成編輯</button></div>
+<dialog id="ndlg">
+  <form id="nform" method="dialog">
+    <h2>新增場景</h2>
+    <label>時間（分:秒）<input id="nTime" required placeholder="例如 2:56" pattern="\d+:\d{1,2}" autocomplete="off"></label>
+    <label>場景名稱<input id="nScene" required maxlength="40" placeholder="例如 教室黑板"></label>
+    <label>主題<input id="nTheme" required maxlength="40" list="nThemes" placeholder="可以選現有的主題，或打新的"></label>
+    <datalist id="nThemes"></datalist>
+    <p class="hint" style="margin:0">新場景還沒有縮圖和放大圖，之後請 Claude 從影片補上。</p>
+    <p class="msg" id="nMsg"></p>
+    <div class="actions"><button class="btn ghost" type="button" id="nCancel">取消</button><button class="btn" type="submit" id="nOk">新增</button></div>
+  </form>
+</dialog>
 <dialog id="cdlg">
   <form id="cform" method="dialog">
     <h2>聯絡站長</h2>
@@ -333,7 +346,7 @@ function editCard(s, hit) {
       <div class="eadd"><input class="einp e-add" list="dl" autocomplete="off" placeholder="加入寶可夢，例如：皮卡丘（右下海報）、133"><button class="btn" data-eadd type="button">加入</button></div>
       ${known.length ? `<div class="tiles">${known.map(([p, i]) => editTile(p, i)).join("")}</div>` : ""}
       ${unk.length ? `<div class="unk">未辨識：${unk.map(([p, i]) => `<span>${esc(p.name)}${p.where ? `（${esc(p.where)}）` : ""} <button class="ex in" data-edel="${i}" type="button" aria-label="刪除">×</button></span>`).join("")}</div>` : ""}
-      <input class="einp e-notes" value="${esc((s.notes || []).join("、"))}" placeholder="備註（用頓號分隔）" aria-label="備註">
+      <div class="erow"><input class="einp e-notes" value="${esc((s.notes || []).join("、"))}" placeholder="備註（用頓號分隔）" aria-label="備註"><button class="btn no" data-escene-del type="button">刪除這一幕</button></div>
     </div></article>`;
 }
 let toastT;
@@ -362,8 +375,46 @@ function addTo(s, input) {
 document.addEventListener("click", e => {
   if (!EDITING) return;
   const d = e.target.closest("[data-edel]"); if (d) { const s = sceneOf(d); s.pokemon.splice(Number(d.dataset.edel), 1); saveScene(s, true); return; }
-  const a = e.target.closest("[data-eadd]"); if (a) { const s = sceneOf(a); addTo(s, a.parentNode.querySelector(".e-add")); }
+  const a = e.target.closest("[data-eadd]"); if (a) { const s = sceneOf(a); addTo(s, a.parentNode.querySelector(".e-add")); return; }
+  const sd = e.target.closest("[data-escene-del]"); if (sd) { deleteScene(sceneOf(sd), sd); }
 }, true);
+async function deleteScene(s, btn) {
+  if (!s) return;
+  const n = s.pokemon.length;
+  if (!confirm(`確定刪除「${s.time} ${s.scene}」這一幕？\n裡面的 ${n} 隻寶可夢會一起刪掉，刪了就找不回來。`)) return;
+  btn.disabled = true; toast("刪除中…");
+  const { error } = await SB.from("scenes").delete().eq("sec", s.id);
+  if (error) { toast("刪除失敗：" + error.message, true); btn.disabled = false; return; }
+  DATA = DATA.filter(x => x.id !== s.id);
+  document.getElementById("s" + s.id)?.remove(); stats(); timeline();
+  toast("已刪除這一幕");
+}
+const ndlg = $("#ndlg");
+function openNewScene() {
+  $("#nform").reset(); $("#nMsg").textContent = ""; $("#nOk").disabled = false;
+  $("#nThemes").innerHTML = [...new Set(DATA.map(s => s.theme))].map(t => `<option value="${esc(t)}">`).join("");
+  ndlg.showModal();
+}
+$("#nCancel").addEventListener("click", () => ndlg.close());
+$("#nform").addEventListener("submit", async e => {
+  e.preventDefault();
+  const t = $("#nTime").value.trim(), m = t.match(/^(\d+):(\d{1,2})$/);
+  if (!m || Number(m[2]) > 59) { $("#nMsg").textContent = "時間格式要像 2:56"; return; }
+  const sec = Number(m[1]) * 60 + Number(m[2]), time = `${Number(m[1])}:${String(Number(m[2])).padStart(2, "0")}`;
+  let k = 0; while (k < 10 && DATA.some(x => x.id === sec * 10 + k)) k++;
+  if (k === 10) { $("#nMsg").textContent = "這一秒的場景太多了"; return; }
+  const s = { id: sec * 10 + k, sec, time, scene: $("#nScene").value.trim(), theme: $("#nTheme").value.trim(), notes: [], pokemon: [] };
+  if (!s.scene || !s.theme) { $("#nMsg").textContent = "場景名稱和主題都要填"; return; }
+  $("#nOk").disabled = true; $("#nMsg").textContent = "新增中…";
+  const { error } = await SB.from("scenes").insert({ sec: s.id, data: s });
+  if (error) { $("#nMsg").textContent = "新增失敗：" + error.message; $("#nOk").disabled = false; return; }
+  DATA.push(s); DATA.sort((a, b) => a.id - b.id);
+  ndlg.close(); stats(); timeline(); render();
+  setTimeout(() => { const el = document.getElementById("s" + s.id); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.querySelector(".e-add")?.focus({ preventScroll: true }); } }, 50);
+  toast("已新增場景，可以開始加寶可夢了");
+});
+$("#ebNew").addEventListener("click", openNewScene);
+$("#ebDone").addEventListener("click", () => { document.activeElement?.blur?.(); setEditing(false); });
 document.addEventListener("keydown", e => { if (EDITING && e.key === "Enter" && e.target.matches(".e-add")) { e.preventDefault(); addTo(sceneOf(e.target), e.target); } });
 document.addEventListener("change", e => {
   if (!EDITING) return; const t = e.target, s = t.closest("[data-sid]") && sceneOf(t); if (!s) return;
@@ -377,7 +428,7 @@ document.addEventListener("change", e => {
   else if (t.matches(".e-notes")) { s.notes = t.value.split(/[、,，]/).map(x => x.trim()).filter(Boolean); saveScene(s); }
 });
 function setEditing(on) {
-  EDITING = on; document.body.classList.toggle("editmode", on);
+  EDITING = on; document.body.classList.toggle("editmode", on); $("#editbar").hidden = !on;
   $("#editBtn").textContent = on ? "✓ 完成編輯" : "✎ 編輯模式";
   $("#editBtn").classList.toggle("ghost", !on);
   if (on && (route !== "time" || $("#q").value)) { go("time"); return; }

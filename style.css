@@ -248,3 +248,14 @@ body.editmode #suggestTop{display:none}
 .m-gens .chip{font:inherit;font-size:.78rem;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 .m-gens .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #mList{overflow:auto;min-height:0;flex:1}
+
+/* edit mode: floating bar so saving/finishing never needs a scroll to the top */
+.editbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:calc(100vw - 16px)}
+.editbar[hidden]{display:none}
+.eb-tip{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.editbar .btn{white-space:nowrap}
+body.editmode main{padding-bottom:90px}
+body.editmode .toast{bottom:84px}
+.erow{display:flex;gap:8px;align-items:center}.erow .e-notes{flex:1}
+.erow .btn.no{flex:none;font-size:.8rem}
+@media (max-width:620px){.eb-tip{display:none}.editbar{padding:8px}}
